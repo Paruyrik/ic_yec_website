@@ -8,8 +8,13 @@ import { ParticipantStories } from '@/components/stories/ParticipantStories'
 import { ApplicationTimeline } from '@/components/home/ApplicationTimeline'
 import { ErasmusExplainer } from '@/components/home/ErasmusExplainer'
 import { NewsletterSection } from '@/components/home/NewsletterSection'
-import { LiveBadge } from '@/components/ui/LiveBadge'
-import { FeaturedCallSlider } from '@/components/open-calls/FeaturedCallSlider'
+import { HeroRoutes } from '@/components/home/HeroRoutes'
+import { ProjectGallery, type GalleryProject } from '@/components/home/ProjectGallery'
+import { project as geoProject, countryPoint, spreadStops, type RouteStop } from '@/components/home/routeGeometry'
+
+interface HeroDeadline { slug: string; title: string; days: number; type: string }
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { CallRow } from '@/components/open-calls/CallRow'
 import { HomeMapClient as HomeMap } from '@/components/home/HomeMapClient'
 import { PostCard } from '@/components/posts/PostCard'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
@@ -21,230 +26,88 @@ function daysUntil(dateStr: string): number {
   return Math.ceil(diff / 86_400_000)
 }
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
-function typeLabel(type: string): string {
-  const map: Record<string, string> = {
-    'youth-exchange': 'Youth Exchange',
-    'training-course': 'Training Course',
-    'esc-volunteering': 'ESC Volunteering',
-    'seminar': 'Seminar',
-    'other': 'Other',
-  }
-  return map[type] ?? type
-}
-
 // ── Hero ─────────────────────────────────────────────────────────────────────
 
-interface HeroCall {
-  id: string
-  title: string
-  slug: string
-  type: string
-  location?: string | null
-  deadline: string
-  dateRange?: string | null
-  ageMin?: number | null
-  ageMax?: number | null
-  spots?: number | null
+const HERO_LINES = ['Empowering youth', 'across borders']
+
+function Hero({ stops, deadline, stats }: {
+  stops: RouteStop[]
+  deadline: HeroDeadline | null
+  stats: { label: string; value: string }[]
+}) {
+  let w = 0
+  return (
+    <section className="hero">
+      <div className="container hero__grid">
+        <div className="hero__copy">
+          <p className="hero__kicker hero-in" style={{ '--d': 0 } as React.CSSProperties}>
+            <span className="dot" /> Youth NGO in Yerevan, since 2018
+          </p>
+          <h1 className="hero__title" aria-label={HERO_LINES.join(' ')}>
+            {HERO_LINES.map((line) => (
+              <span key={line} className="hero__line" aria-hidden="true">
+                {line.split(' ').map((word) => (
+                  <span key={word} className="hero__word">
+                    <span style={{ '--w': w++ } as React.CSSProperties}>{word}</span>
+                  </span>
+                ))}
+              </span>
+            ))}
+          </h1>
+          <p className="hero__lede hero-in" style={{ '--d': 4 } as React.CSSProperties}>
+            Art, sport, digital skills, intercultural dialogue. We design and run projects
+            that create real change for young people in Armenia and across Europe.
+          </p>
+          <div className="hero__actions hero-in" style={{ '--d': 5 } as React.CSSProperties}>
+            <Link href="/open-calls" className="btn btn-primary">See open calls <ArrowIcon /></Link>
+            <Link href="/projects" className="btn btn-outline-white">Explore projects</Link>
+          </div>
+          <p className="hero__affil hero-in" style={{ '--d': 6 } as React.CSSProperties}>
+            Official representative of{' '}
+            <a href="https://masterpeace.org" target="_blank" rel="noopener noreferrer">Masterpeace</a>
+          </p>
+        </div>
+        <div className="hero__visual">
+          <HeroRoutes stops={stops} fallback={deadline ? <HeroDeadlineCard deadline={deadline} /> : null} />
+        </div>
+      </div>
+
+      {stats.length > 0 && (
+        <div className="container">
+          <dl className="hero-band">
+            {stats.map((st, i) => (
+              <div key={st.label} className="hero-in" style={{ '--d': 7 + i } as React.CSSProperties}>
+                <dt>{st.label}</dt>
+                <dd data-count>{st.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </section>
+  )
 }
 
-function Hero({ projectCount, featuredCalls }: { projectCount: number; featuredCalls: HeroCall[] }) {
-  const hasCalls = featuredCalls.length > 0
+function HeroDeadlineCard({ deadline }: { deadline: HeroDeadline }) {
   return (
-    <section style={{
-      background: 'var(--color-primary)',
-      position: 'relative',
-      overflow: 'hidden',
-      padding: hasCalls ? '72px 0 72px' : '96px 0 80px',
-    }}>
-      {/* Decorative circles */}
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-        <div style={{ position: 'absolute', width: 520, height: 520, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.08)', top: -160, right: -80 }} />
-        <div style={{ position: 'absolute', width: 340, height: 340, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.06)', bottom: -120, left: -60 }} />
-      </div>
-
-      <div className="container" style={{ position: 'relative' }}>
-        {hasCalls ? (
-          /* 2-column split: text left, card right */
-          <div className="hero-grid">
-            {/* Left: headline + CTAs */}
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-                <span style={{
-                  display: 'inline-flex', alignItems: 'center', gap: 6,
-                  padding: '4px 12px', borderRadius: 100,
-                  background: 'rgba(255,255,255,0.12)',
-                  fontSize: 11, fontWeight: 600,
-                  color: 'rgba(255,255,255,0.8)',
-                  textTransform: 'uppercase', letterSpacing: '0.1em',
-                }}>
-                  <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block' }} />
-                  Youth NGO · Armenia · Since 2018
-                </span>
-              </div>
-
-              <h1 style={{
-                fontSize: 'clamp(36px, 4.5vw, 58px)',
-                fontWeight: 700,
-                color: 'white',
-                lineHeight: 1.12,
-                marginBottom: 20,
-                maxWidth: 560,
-              }}>
-                Empowering youth{' '}
-                <span style={{ color: 'var(--color-accent)', fontStyle: 'italic' }}>across</span>{' '}
-                borders
-              </h1>
-
-              <p style={{
-                fontSize: 17,
-                color: 'rgba(255,255,255,0.68)',
-                lineHeight: 1.65,
-                marginBottom: 36,
-                maxWidth: 460,
-              }}>
-                Art, sport, digital skills, intercultural dialogue -
-                we design and run projects that create real change
-                for young people in Armenia and across Europe.
-              </p>
-
-              <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                <Link
-                  href="/open-calls"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 8,
-                    padding: '13px 28px',
-                    background: 'white',
-                    color: 'var(--color-primary)',
-                    borderRadius: 10, fontWeight: 700,
-                    textDecoration: 'none', fontSize: 15,
-                    boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                  }}
-                >
-                  View open calls →
-                </Link>
-                <Link
-                  href="/projects"
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 8,
-                    padding: '13px 28px',
-                    background: 'rgba(255,255,255,0.12)',
-                    color: 'white',
-                    borderRadius: 10, fontWeight: 500,
-                    textDecoration: 'none', fontSize: 15,
-                    backdropFilter: 'blur(4px)',
-                    border: '1px solid rgba(255,255,255,0.15)',
-                  }}
-                >
-                  Our projects
-                </Link>
-              </div>
-
-              {/* Pill stats - below buttons */}
-              <div style={{ marginTop: 40, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                {[
-                  { n: projectCount, label: 'Projects' },
-                  { n: '20+', label: 'Partner countries' },
-                  { n: '2018', label: 'Founded' },
-                ].map(({ n, label }) => (
-                  <div key={label} style={{
-                    padding: '6px 16px',
-                    background: 'rgba(255,255,255,0.08)',
-                    borderRadius: 100,
-                    display: 'flex', gap: 6, alignItems: 'baseline',
-                  }}>
-                    <span style={{ fontSize: 15, fontWeight: 600, color: 'white' }}>{n}</span>
-                    <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)' }}>{label}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Masterpeace affiliation */}
-              <div style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 500 }}>
-                  Official representative of
-                </span>
-                <a
-                  href="https://masterpeace.org"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent)', textDecoration: 'none', borderBottom: '1px solid rgba(232,160,160,0.4)', paddingBottom: 1 }}
-                >
-                  Masterpeace
-                </a>
-                <span style={{ fontSize: 13 }}>🌍</span>
-              </div>
-            </div>
-
-            {/* Right: featured call slider */}
-            <FeaturedCallSlider calls={featuredCalls} />
-          </div>
-        ) : (
-          /* Fallback: full-width centered (no open calls) */
-          <div style={{ textAlign: 'center' }}>
-            <span style={{
-              display: 'inline-flex', alignItems: 'center', gap: 6,
-              padding: '4px 14px', borderRadius: 100,
-              background: 'rgba(255,255,255,0.12)',
-              fontSize: 11, fontWeight: 600,
-              color: 'rgba(255,255,255,0.8)',
-              textTransform: 'uppercase', letterSpacing: '0.1em',
-              marginBottom: 24,
-            }}>
-              <span style={{ width: 5, height: 5, borderRadius: '50%', background: 'var(--color-accent)', display: 'inline-block' }} />
-              Youth NGO · Armenia · Since 2018
-            </span>
-            <h1 style={{
-              fontSize: 'clamp(38px, 5vw, 60px)',
-              fontWeight: 700,
-              color: 'white',
-              lineHeight: 1.15,
-              maxWidth: 780,
-              margin: '0 auto 20px',
-            }}>
-              Empowering youth{' '}
-              <span style={{ color: 'var(--color-accent)', fontStyle: 'italic' }}>across</span>{' '}
-              borders
-            </h1>
-            <p style={{ fontSize: 18, color: 'rgba(255,255,255,0.72)', maxWidth: 540, margin: '0 auto 40px', lineHeight: 1.6 }}>
-              Art, sport, digital skills, intercultural dialogue - we design and run
-              projects that create real change for young people in Armenia and across Europe.
-            </p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link href="/projects" className="btn btn-outline-white">Our Projects</Link>
-              <Link href="/open-calls" className="btn btn-primary" style={{ boxShadow: '0 4px 20px rgba(232,160,160,0.35)' }}>
-                Open Calls →
-              </Link>
-            </div>
-            <div style={{ marginTop: 24, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-              <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)', textTransform: 'uppercase', letterSpacing: '0.08em', fontWeight: 500 }}>
-                Official representative of
-              </span>
-              <a
-                href="https://masterpeace.org"
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-accent)', textDecoration: 'none', borderBottom: '1px solid rgba(232,160,160,0.4)', paddingBottom: 1 }}
-              >
-                Masterpeace
-              </a>
-              <span style={{ fontSize: 13 }}>🌍</span>
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
+    <Link href={`/open-calls/${deadline.slug}`} className="hero-deadline">
+      <span className="hero-deadline__when">
+        <span className={`dot${deadline.days <= 7 ? ' dot--pulse' : ''}`} />
+        {deadline.days <= 0 ? 'Closes today' : deadline.days === 1 ? 'Closes tomorrow' : `Closes in ${deadline.days} days`}
+      </span>
+      <span className="hero-deadline__title">{deadline.title}</span>
+      <span className="hero-deadline__go">Apply <ArrowIcon size={14} /></span>
+    </Link>
   )
 }
 
 // ── Project card ──────────────────────────────────────────────────────────────
 
-function ProjectCard({ project, showLiveBadge }: {
+function ProjectCard({ project, showLiveBadge, large = false, delay = 0 }: {
   project: Project
   showLiveBadge: boolean
+  large?: boolean
+  delay?: number
 }) {
   const title = typeof project.title === 'string' ? project.title : (project.title as any)?.en ?? 'Untitled'
   const summary = typeof project.summary === 'string' ? project.summary : (project.summary as any)?.en ?? ''
@@ -252,80 +115,26 @@ function ProjectCard({ project, showLiveBadge }: {
   const isLive = status === 'ongoing'
   const cover = project.coverImage as any
   const coverUrl: string | null = typeof cover === 'object' && cover?.url ? cover.url : null
+  const limit = large ? 220 : 110
 
   return (
-    <Link href={`/projects/${project.slug}`} style={{ textDecoration: 'none' }}>
-      <div className="card">
-        <div
-          className={`card__poster${coverUrl ? ' card__poster--image' : ''}`}
-          style={coverUrl ? ({ '--poster': `url(${coverUrl})` } as React.CSSProperties) : undefined}
-        >
-          {isLive && showLiveBadge && (
-            <div style={{ position: 'absolute', top: 10, left: 10 }}>
-              <LiveBadge variant="live" />
-            </div>
-          )}
-        </div>
-        <div className="card__body">
-          <div className="card__meta">
-            <span className="badge badge--purple" style={{ textTransform: 'capitalize' }}>{status}</span>
-            {project.fundingSource && (
-              <span className="badge badge--purple">{project.fundingSource}</span>
-            )}
-          </div>
-          <h3 className="card__title">{title}</h3>
-          {summary && <p className="card__desc">{summary.slice(0, 120)}{summary.length > 120 ? '…' : ''}</p>}
-          <span className="card__link">Learn more →</span>
-        </div>
+    <Link href={`/projects/${project.slug}`} className={`card project-card${large ? ' project-card--large' : ''}`} data-reveal data-reveal-delay={delay}>
+      <div
+        className={`card__poster${coverUrl ? ' card__poster--image' : ''}`}
+        style={coverUrl ? ({ '--poster': `url(${coverUrl})` } as React.CSSProperties) : undefined}
+      >
+        {isLive && showLiveBadge && (
+          <span className="project-card__live"><span className="dot dot--pulse" /> Happening now</span>
+        )}
       </div>
-    </Link>
-  )
-}
-
-// ── Open call row ─────────────────────────────────────────────────────────────
-
-function OpenCallRow({ call, urgentDays }: { call: OpenCall; urgentDays: number }) {
-  const title = typeof call.title === 'string' ? call.title : (call.title as any)?.en ?? 'Untitled'
-  const deadline = call.deadline as string
-  const days = daysUntil(deadline)
-  const isUrgent = days > 0 && days <= urgentDays
-
-  return (
-    <Link href={`/open-calls/${call.slug}`} style={{ textDecoration: 'none' }}>
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 16,
-        padding: '20px 24px',
-        background: 'var(--color-white)',
-        borderRadius: 'var(--radius-md)',
-        boxShadow: 'var(--shadow-card)',
-        transition: 'box-shadow 0.18s, transform 0.18s',
-        marginBottom: 12,
-      }}>
-        <span className="badge badge--purple" style={{ flexShrink: 0 }}>
-          {typeLabel(call.type ?? 'other')}
-        </span>
-
-        <span style={{ flex: 1, fontWeight: 500, fontSize: 15, color: 'var(--color-text)' }}>
-          {title}
-        </span>
-
-        {isUrgent && (
-          <LiveBadge variant="urgent" label={`${days}d left`} />
-        )}
-
-        {call.location && (
-          <span style={{ fontSize: 13, color: 'var(--color-text-muted)', flexShrink: 0 }}>
-            {typeof call.location === 'string' ? call.location : (call.location as any)?.en}
-          </span>
-        )}
-
-        <span style={{ fontSize: 13, color: 'var(--color-text-muted)', flexShrink: 0 }}>
-          {formatDate(deadline)}
-        </span>
-
-        <span style={{ color: 'var(--color-primary)', fontSize: 18, flexShrink: 0 }}>→</span>
+      <div className="card__body">
+        <div className="card__meta">
+          <span className="badge badge--purple" style={{ textTransform: 'capitalize' }}>{status}</span>
+          {project.fundingSource && <span className="badge badge--purple">{project.fundingSource}</span>}
+        </div>
+        <h3 className="card__title">{title}</h3>
+        {summary && <p className="card__desc">{summary.slice(0, limit)}{summary.length > limit ? '…' : ''}</p>}
+        <span className="card__link">Read about it <ArrowIcon size={14} /></span>
       </div>
     </Link>
   )
@@ -389,25 +198,16 @@ export default async function HomePage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const s = settings as any
 
-  const featuredCalls = openCalls.map((c: any) => {
-    const fmt = (d: string, opts?: Intl.DateTimeFormatOptions) =>
-      new Date(d).toLocaleDateString('en-GB', opts ?? { month: 'short', year: 'numeric' })
-    const dateRange = c.dates?.from
-      ? fmt(c.dates.from, { month: 'long', year: 'numeric' })
-      : null
-    return {
-      id: c.id,
-      title: typeof c.title === 'string' ? c.title : c.title?.en ?? '',
-      slug: c.slug,
-      type: c.type ?? 'other',
-      location: typeof c.location === 'string' ? c.location : c.location?.en ?? null,
-      deadline: c.deadline,
-      dateRange,
-      ageMin: c.eligibility?.ageMin ?? null,
-      ageMax: c.eligibility?.ageMax ?? null,
-      spots: c.eligibility?.spotsAvailable ?? null,
-    }
-  })
+  // Hero: the nearest open-call deadline (shown when there are no routes to draw).
+  const nextCall = openCalls.find((c) => daysUntil(c.deadline as string) >= 0)
+  const heroDeadline: HeroDeadline | null = nextCall
+    ? {
+        slug: nextCall.slug as string,
+        title: typeof nextCall.title === 'string' ? nextCall.title : (nextCall.title as any)?.en ?? '',
+        days: daysUntil(nextCall.deadline as string),
+        type: nextCall.type ?? 'other',
+      }
+    : null
 
   const stories = storiesResult.docs.map((s: any) => ({
     id: s.id,
@@ -487,211 +287,211 @@ export default async function HomePage() {
   const mapPartnerColor    = mapCfg.partnerCityColor   || '#8B85E8'
   const mapCities          = (mapCfg.cities ?? []) as { city: string; country: string; lat: number; lng: number; isHome?: boolean }[]
 
+  // Hero routes: every real place an open call or project happens, from Yerevan.
+  const tStr = (v: any) => (typeof v === 'string' ? v : localStr(v, locale)) || ''
+  const candidates: RouteStop[] = []
+  for (const c of openCalls as any[]) {
+    const days = daysUntil(c.deadline as string)
+    if (c.status !== 'open' || days < 0) continue
+    const loc = tStr(c.location)
+    const country = loc.split(',').pop()?.trim()
+    const pt = countryPoint(country)
+    if (!pt) continue
+    candidates.push({ key: `call-${c.id}`, x: pt[0], y: pt[1], place: loc, kind: 'Open call', title: tStr(c.title), href: `/open-calls/${c.slug}`, days })
+  }
+  for (const p of mapProjects as any[]) {
+    const image = typeof p.coverImage === 'object' ? p.coverImage?.url : undefined
+    const title = tStr(p.title)
+    for (const mp of (p.mapPoints ?? []) as any[]) {
+      if (typeof mp.lat !== 'number' || typeof mp.lng !== 'number') continue
+      const [x, y] = geoProject(mp.lat, mp.lng)
+      candidates.push({ key: `pt-${p.id}-${mp.city}`, x, y, place: [mp.city, mp.country].filter(Boolean).join(', '), kind: 'Project', title, href: `/projects/${p.slug}`, image })
+    }
+    for (const c of (p.countries ?? []) as any[]) {
+      const pt = countryPoint(c.country)
+      if (pt) candidates.push({ key: `pc-${p.id}-${c.country}`, x: pt[0], y: pt[1], place: c.country, kind: 'Project', title, href: `/projects/${p.slug}`, image })
+    }
+  }
+  for (const c of mapCities) {
+    if (c.isHome || typeof c.lat !== 'number') continue
+    const [x, y] = geoProject(c.lat, c.lng)
+    candidates.push({ key: `city-${c.city}`, x, y, place: [c.city, c.country].filter(Boolean).join(', '), kind: 'Partner city' })
+  }
+  const heroStops = spreadStops(candidates)
+
+  // Projects gallery: what's on now and next first, then the most recent finished ones.
+  const RANK = { ongoing: 0, upcoming: 1, completed: 2 } as const
+  const monthYear = (d?: string | null) => d ? new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' }) : ''
+  const galleryProjects: GalleryProject[] = (mapProjects as any[])
+    .map((p) => {
+      const status = deriveProjectStatus(p.startDate, p.endDate) as GalleryProject['status']
+      const where = [
+        ...((p.mapPoints ?? []) as any[]).map((m) => m.city),
+        ...((p.countries ?? []) as any[]).map((c) => c.country),
+      ].filter(Boolean).slice(0, 2).join(', ')
+      return {
+        id: p.id,
+        slug: p.slug,
+        title: tStr(p.title) || 'Project',
+        image: typeof p.coverImage === 'object' ? p.coverImage?.url ?? null : null,
+        status,
+        where,
+        when: monthYear(p.startDate),
+        _start: p.startDate ? new Date(p.startDate).getTime() : 0,
+      }
+    })
+    .sort((a, b) => RANK[a.status] - RANK[b.status] || (a.status === 'completed' ? b._start - a._start : a._start - b._start))
+    .slice(0, 10)
+    .map(({ _start, ...g }) => g)
+
+  const openNow = (openCalls as any[]).filter((c) => c.status === 'open' && daysUntil(c.deadline as string) >= 0).length
+  const heroStats = [
+    { label: 'open calls right now', value: String(openNow) },
+    { label: 'countries in our projects', value: String(allCountries.length) },
+    { label: 'projects delivered', value: String(mapProjects.length) },
+    heroDeadline ? { label: 'days until the next deadline', value: String(Math.max(heroDeadline.days, 0)) } : null,
+  ].filter((x): x is { label: string; value: string } => Boolean(x) && x!.value !== '0')
+
   return (
     <>
-      <Hero projectCount={projects.length} featuredCalls={featuredCalls} />
+      <Hero stops={heroStops} deadline={heroDeadline} stats={heroStats} />
 
-      {/* Featured projects */}
-      {projects.length > 0 && (
-        <section className="section section--white">
-          <div className="container">
-            <div className="section-header">
-              <div>
-                <div className="section-header__label">Our work</div>
-                <h2 className="section-header__title">Featured Projects</h2>
-              </div>
-              <Link href="/projects" className="section-header__link">All projects →</Link>
-            </div>
-            <div className="grid-3">
-              {projects.map((p) => (
-                <ProjectCard key={p.id} project={p} showLiveBadge={showLiveBadge} />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Open calls */}
-      <section className="section section--tint">
+      {/* Open calls: the main reason most visitors come */}
+      <section className="section section--paper" id="open-calls">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header" data-reveal>
             <div>
-              <div className="section-header__label">Apply now</div>
-              <h2 className="section-header__title">Open Calls</h2>
+              <h2 className="section-header__title">Open calls</h2>
+              <p className="section-header__lede">
+                Youth exchanges, training courses and volunteering you can apply to right now.
+              </p>
             </div>
-            <Link href="/open-calls" className="section-header__link">All open calls →</Link>
+            <Link href="/open-calls" className="section-header__link">All open calls <ArrowIcon size={14} /></Link>
           </div>
 
           {openCalls.length === 0 ? (
-            <div style={{
-              textAlign: 'center', padding: '48px 24px',
-              background: 'white', borderRadius: 'var(--radius-lg)',
-              color: 'var(--color-text-muted)', fontSize: 15,
-            }}>
-              No open calls at the moment. Check back soon.
+            <div className="empty-panel" data-reveal>
+              <p>No calls are open right now. New ones are announced on Instagram first.</p>
+              <Link href="/news" className="btn btn-outline-primary">Read the latest news</Link>
             </div>
           ) : (
-            openCalls.map((c) => <OpenCallRow key={c.id} call={c} urgentDays={urgentDays} />)
+            <ul className="call-list">
+              {openCalls.map((c, i) => <CallRow key={c.id} call={c} urgentDays={urgentDays} delay={i} />)}
+            </ul>
           )}
         </div>
       </section>
 
-      {/* ── About IC-YEC ─────────────────────────────────────────────────── */}
-      <section className="section section--white">
-        <div className="container">
-          <div className="col-2">
-
-            {/* Left: mission + values */}
-            <div>
-              <div className="section-header__label" style={{ marginBottom: 12 }}>{aboutLabel}</div>
-              <h2 style={{ fontSize: 32, fontWeight: 600, lineHeight: 1.2, marginBottom: 20, color: 'var(--color-text)' }}>
-                {aboutHeading}
-              </h2>
-              <p style={{ fontSize: 16, lineHeight: 1.75, color: 'var(--color-text-muted)', marginBottom: 28 }}>
-                {aboutIntro}
-              </p>
-              {aboutBody ? (
-                <div className="rich-text" style={{ fontSize: 16, lineHeight: 1.75, color: 'var(--color-text-muted)', marginBottom: 36 }}>
-                  <RichText data={aboutBody as any} />
-                </div>
-              ) : (
-                <p style={{ fontSize: 16, lineHeight: 1.75, color: 'var(--color-text-muted)', marginBottom: 36 }}>
-                  We are accredited by the Erasmus+ programme, but our work goes far beyond it -
-                  we run local community projects, national youth initiatives, and long-term
-                  strategic partnerships with organisations across Europe and the South Caucasus.
-                </p>
-              )}
-
-              {/* Focus areas */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                {aboutFocusAreas.map(({ icon, label }) => (
-                  <div key={label} style={{
-                    display: 'flex', alignItems: 'center', gap: 10,
-                    padding: '10px 14px',
-                    background: 'var(--color-tint)',
-                    borderRadius: 10,
-                    fontSize: 14, fontWeight: 500,
-                    color: 'var(--color-text)',
-                  }}>
-                    {icon && <span style={{ fontSize: 18 }}>{icon}</span>}
-                    {label}
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ marginTop: 32 }}>
-                <Link
-                  href={aboutCtaUrl}
-                  style={{
-                    display: 'inline-flex', alignItems: 'center', gap: 8,
-                    padding: '11px 24px',
-                    background: 'var(--color-primary)',
-                    color: 'white',
-                    borderRadius: 10, fontWeight: 500,
-                    textDecoration: 'none', fontSize: 14,
-                  }}
-                >
-                  {aboutCtaLabel}
-                </Link>
-              </div>
-            </div>
-
-            {/* Right: stats */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              {aboutStats.map(({ value, label, icon }) => (
-                <div key={label} style={{
-                  padding: '28px 20px',
-                  background: 'var(--color-tint)',
-                  borderRadius: 14,
-                  border: '1px solid var(--color-border)',
-                  textAlign: 'center',
-                }}>
-                  {icon && <div style={{ fontSize: 28, marginBottom: 6 }}>{icon}</div>}
-                  <div style={{ fontSize: 28, fontWeight: 700, color: 'var(--color-primary)', lineHeight: 1 }}>{value}</div>
-                  <div style={{ fontSize: 13, color: 'var(--color-text-muted)', marginTop: 6 }}>{label}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Latest news */}
-      {posts.length > 0 && (
-        <section className="section section--tint">
+      {/* Projects: a gallery that moves sideways as you scroll */}
+      {galleryProjects.length >= 3 ? (
+        <ProjectGallery projects={galleryProjects} />
+      ) : projects.length > 0 && (
+        <section className="section section--white">
           <div className="container">
-            <div className="section-header">
+            <div className="section-header" data-reveal>
               <div>
-                <div className="section-header__label">What&rsquo;s new</div>
-                <h2 className="section-header__title">Latest News</h2>
+                <h2 className="section-header__title">What we&rsquo;re working on</h2>
+                <p className="section-header__lede">Current and upcoming projects with partners across Europe.</p>
               </div>
-              <Link href="/news" className="section-header__link">All news →</Link>
+              <Link href="/projects" className="section-header__link">All projects <ArrowIcon size={14} /></Link>
             </div>
-            <div className="grid-3">
-              {posts.map((p) => <PostCard key={p.id} post={p} />)}
+            <div className={`project-feature project-feature--${Math.min(projects.length, 3)}`}>
+              {projects.map((p, i) => (
+                <ProjectCard key={p.id} project={p} showLiveBadge={showLiveBadge} large={i === 0 && projects.length > 1} delay={i} />
+              ))}
             </div>
           </div>
         </section>
       )}
 
-      {/* ── Interactive map ───────────────────────────────────────────────── */}
-      <section style={{ background: '#0f0e1a', padding: '72px 0' }}>
-        <div className="container">
-          <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 32 }}>
-            <div>
-              <div style={{
-                fontSize: 11, fontWeight: 700, letterSpacing: '0.12em',
-                textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)',
-                marginBottom: 8,
-              }}>Our reach</div>
-              <h2 style={{ fontSize: 28, fontWeight: 600, color: 'white', marginBottom: 8 }}>
-                Where we make an impact
-              </h2>
-              <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)', maxWidth: 460 }}>
-                IC-YEC is based in Yerevan, Armenia and works with partner organisations
-                across Europe and the South Caucasus.
+      {/* About IC-YEC */}
+      <section className="section section--paper about-home">
+        <div className="container about-home__grid">
+          <div data-reveal>
+            <div className="section-header__label">{aboutLabel}</div>
+            <h2 className="about-home__title">{aboutHeading}</h2>
+            <p className="about-home__intro">{aboutIntro}</p>
+            {aboutBody ? (
+              <div className="rich-text about-home__body"><RichText data={aboutBody as any} /></div>
+            ) : (
+              <p className="about-home__body">
+                We are accredited by the Erasmus+ programme, but our work goes far beyond it:
+                local community projects, national youth initiatives, and long-term partnerships
+                with organisations across Europe and the South Caucasus.
               </p>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {[
-                { n: `${allCountries.length || '20'}+`, label: 'Countries' },
-                { n: '13+', label: 'Partner cities' },
-              ].map(({ n, label }) => (
-                <div key={label} style={{
-                  padding: '8px 18px',
-                  background: 'rgba(255,255,255,0.06)',
-                  borderRadius: 100,
-                  border: '1px solid rgba(255,255,255,0.1)',
-                  textAlign: 'center',
-                }}>
-                  <span style={{ fontSize: 16, fontWeight: 600, color: 'white' }}>{n}</span>
-                  <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginLeft: 6 }}>{label}</span>
-                </div>
+            )}
+            <ul className="focus-chips">
+              {aboutFocusAreas.map(({ icon, label }) => (
+                <li key={label}>{icon && <span aria-hidden="true">{icon}</span>}{label}</li>
               ))}
-            </div>
+            </ul>
+            <Link href={aboutCtaUrl} className="btn btn-indigo" style={{ marginTop: 36 }}>
+              {aboutCtaLabel.replace(/\s*→\s*$/, '')} <ArrowIcon />
+            </Link>
           </div>
 
-          <HomeMap
-            activeCountries={allCountries}
-            cities={mapCities.length > 0 ? mapCities : undefined}
-            activeCountryColor={mapActiveColor}
-            homeCityColor={mapHomeCityColor}
-            partnerCityColor={mapPartnerColor}
-            projectPoints={mapProjectPoints}
-            countryCounts={mapCountryCounts}
-          />
+          <dl className="stat-grid">
+            {aboutStats.map(({ value, label }, i) => (
+              <div key={label} className="stat" data-reveal data-reveal-delay={i}>
+                <dt className="stat__label">{label}</dt>
+                <dd className="stat__value" data-count>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* Interactive map */}
+      <section className="map-section">
+        <div className="container">
+          <div className="section-header" data-reveal>
+            <div>
+              <h2 className="section-header__title" style={{ color: '#fff' }}>Where we make an impact</h2>
+              <p className="section-header__lede" style={{ color: 'rgba(255,255,255,0.68)' }}>
+                Based in Yerevan, working with partner organisations across Europe and the South Caucasus.
+                Hover a country to see its projects.
+              </p>
+            </div>
+            <dl className="map-stats">
+              <div><dt>countries</dt><dd data-count>{`${allCountries.length || 20}+`}</dd></div>
+              <div><dt>projects</dt><dd data-count>{`${mapProjects.length}`}</dd></div>
+            </dl>
+          </div>
+          <div data-reveal>
+            <HomeMap
+              activeCountries={allCountries}
+              cities={mapCities.length > 0 ? mapCities : undefined}
+              activeCountryColor={mapActiveColor}
+              homeCityColor={mapHomeCityColor}
+              partnerCityColor={mapPartnerColor}
+              projectPoints={mapProjectPoints}
+              countryCounts={mapCountryCounts}
+            />
+          </div>
         </div>
       </section>
 
       {/* Participant stories */}
       {stories.length > 0 && (
+        <section className="voices-section">
+          <div className="container">
+            <h2 className="voices-section__label" data-reveal><span className="dot" style={{ background: 'var(--night)' }} /> In their words</h2>
+            <ParticipantStories stories={stories} />
+          </div>
+        </section>
+      )}
+
+      {/* Latest news */}
+      {posts.length > 0 && (
         <section className="section section--white">
           <div className="container">
-            <div style={{ textAlign: 'center', marginBottom: 40 }}>
-              <div className="section-header__label" style={{ justifyContent: 'center', display: 'flex' }}>Voices</div>
-              <h2 style={{ fontSize: 28, fontWeight: 500, marginTop: 8 }}>Stories from participants</h2>
+            <div className="section-header" data-reveal>
+              <h2 className="section-header__title">Latest news</h2>
+              <Link href="/news" className="section-header__link">All news <ArrowIcon size={14} /></Link>
             </div>
-            <ParticipantStories stories={stories} />
+            <div className="grid-3">
+              {posts.map((p, i) => <div key={p.id} data-reveal data-reveal-delay={i}><PostCard post={p} /></div>)}
+            </div>
           </div>
         </section>
       )}

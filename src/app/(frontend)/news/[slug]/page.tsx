@@ -6,6 +6,8 @@ import { getLocale, localStr, type Locale } from '@/lib/locale'
 import { formatPostDate, readingMinutes } from '@/lib/posts'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
 import { CategoryBadge, PostCard } from '@/components/posts/PostCard'
+import { PageHero } from '@/components/ui/PageHero'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
 
 type Params = { params: Promise<{ slug: string }> }
 
@@ -24,7 +26,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const description = localStr(post.excerpt, locale) || undefined
   const image = post.coverImage?.url as string | undefined
   return {
-    title: `${title} | IC-YEC`,
+    title: `${title} - IC-YEC`,
     description,
     openGraph: { title, description, type: 'article', images: image ? [image] : undefined },
   }
@@ -62,31 +64,21 @@ export default async function PostPage({ params }: Params) {
 
   return (
     <>
-      {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <div style={{ background: 'var(--color-primary)', padding: coverUrl ? '52px 0 140px' : '52px 0 56px' }}>
-        <div className="container" style={{ maxWidth: 860 }}>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 18 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link>
-            {' / '}
-            <Link href="/news" style={{ color: 'inherit' }}>News</Link>
-          </p>
-          <div style={{ marginBottom: 16 }}><CategoryBadge category={post.category} /></div>
-          <h1 style={{ color: 'white', fontSize: 'clamp(28px, 4vw, 42px)', fontWeight: 600, lineHeight: 1.18 }}>
-            {title}
-          </h1>
-          {excerpt && (
-            <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: 18, lineHeight: 1.6, marginTop: 16, maxWidth: 720 }}>
-              {excerpt}
-            </p>
-          )}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 22, fontSize: 14, color: 'rgba(255,255,255,0.6)' }}>
-            {post.author && <><span style={{ color: 'white', fontWeight: 500 }}>{post.author}</span><span aria-hidden>·</span></>}
+      <PageHero
+        crumbs={[{ label: 'News', href: '/news' }, { label: title }]}
+        meta={<CategoryBadge category={post.category} />}
+        title={title}
+        lede={excerpt || undefined}
+        actions={
+          <p className="post-byline">
+            {post.author && <span className="post-byline__author">{post.author}</span>}
             <time dateTime={post.publishedDate}>{formatPostDate(post.publishedDate)}</time>
-            <span aria-hidden>·</span>
             <span>{minutes} min read</span>
-          </div>
-        </div>
-      </div>
+          </p>
+        }
+        overlap={Boolean(coverUrl)}
+        narrow
+      />
 
       {/* ── Body ─────────────────────────────────────────────────────────── */}
       <article className="section section--white" style={{ paddingTop: coverUrl ? 0 : 56 }}>
@@ -94,7 +86,7 @@ export default async function PostPage({ params }: Params) {
           {coverUrl && (
             <div
               className="post-cover"
-              style={{ marginTop: -100, marginBottom: 48, '--poster': `url(${coverUrl})` } as React.CSSProperties}
+              style={{ marginTop: -128, marginBottom: 48, '--poster': `url(${coverUrl})` } as React.CSSProperties}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={coverUrl} alt={coverAlt} />
@@ -113,11 +105,9 @@ export default async function PostPage({ params }: Params) {
               marginTop: 48, paddingTop: 24, borderTop: '1px solid var(--color-border)',
               display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap',
             }}>
-              <Link href="/news" style={{ color: 'var(--color-primary)', fontWeight: 500, fontSize: 14 }}>
-                ← All news
-              </Link>
+              <Link href="/news" className="card__link"><ArrowIcon direction="left" size={14} /> All news</Link>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>Share:</span>
+                <span style={{ fontSize: 14, color: 'var(--muted)' }}>Share</span>
                 {share.map((s) => (
                   <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className="filter-chip" style={{ padding: '6px 14px', fontSize: 13 }}>
                     {s.label}
@@ -133,12 +123,12 @@ export default async function PostPage({ params }: Params) {
       {related.length > 0 && (
         <section className="section section--tint">
           <div className="container">
-            <div className="section-header">
+            <div className="section-header" data-reveal>
               <div>
                 <div className="section-header__label">Keep reading</div>
                 <h2 className="section-header__title">More news</h2>
               </div>
-              <Link href="/news" className="section-header__link">All news →</Link>
+              <Link href="/news" className="section-header__link">All news <ArrowIcon size={14} /></Link>
             </div>
             <div className="grid-3">
               {related.map((p) => <PostCard key={p.id} post={p} />)}

@@ -4,9 +4,11 @@ import { getLocale } from '@/lib/locale'
 import { POST_CATEGORIES } from '@/lib/posts'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
 import { FeaturedPostCard, PostCard } from '@/components/posts/PostCard'
+import { PageHero } from '@/components/ui/PageHero'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
 
 export const metadata = {
-  title: 'News & Stories | IC-YEC',
+  title: 'News - IC-YEC',
   description: 'Latest news, events and stories from IC-YEC projects in Armenia and across Europe.',
 }
 
@@ -55,30 +57,16 @@ export default async function NewsPage({
 
   return (
     <>
-      {/* ── Hero ─────────────────────────────────────────────────────────── */}
-      <section style={{ background: 'var(--color-primary)', padding: '64px 0 56px', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
-          <div style={{ position: 'absolute', width: 420, height: 420, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.08)', top: -180, right: -60 }} />
-          <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', border: '1.5px solid rgba(255,255,255,0.06)', bottom: -140, left: '30%' }} />
-        </div>
-        <div className="container" style={{ position: 'relative' }}>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 14 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link>{' / '}News
-          </p>
-          <h1 style={{ color: 'white', fontSize: 'clamp(32px, 4vw, 46px)', fontWeight: 600, lineHeight: 1.15, maxWidth: 680 }}>
-            News &amp; <span style={{ color: 'var(--color-accent)', fontStyle: 'italic' }}>stories</span>
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 17, lineHeight: 1.6, marginTop: 14, maxWidth: 560 }}>
-            What&rsquo;s happening at IC-YEC - project highlights, upcoming events and
-            stories from young people across Armenia and Europe.
-          </p>
-        </div>
-      </section>
+      <PageHero
+        crumbs={[{ label: 'News' }]}
+        title="News and stories"
+        lede="Project highlights, upcoming events and stories from young people across Armenia and Europe."
+      />
 
-      <section className="section section--tint" style={{ paddingTop: 40 }}>
+      <section className="section section--paper" style={{ paddingTop: 48 }}>
         <div className="container">
           {/* ── Category filter ─────────────────────────────────────────── */}
-          <nav aria-label="Filter by category" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 36 }}>
+          <nav aria-label="Filter by category" className="chips chips--scroll" style={{ marginBottom: 40 }}>
             {[{ value: '', label: 'All' }, ...POST_CATEGORIES].map((c) => (
               <Link
                 key={c.value || 'all'}
@@ -92,20 +80,15 @@ export default async function NewsPage({
           </nav>
 
           {isEmpty ? (
-            <div style={{
-              textAlign: 'center', padding: '64px 24px',
-              background: 'white', borderRadius: 'var(--radius-lg)', boxShadow: 'var(--shadow-card)',
-            }}>
-              <div style={{ fontSize: 40, marginBottom: 12, opacity: 0.5 }}>📰</div>
-              <h2 style={{ fontSize: 20, marginBottom: 6 }}>No posts yet</h2>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: 15 }}>
-                {category ? 'Nothing in this category yet - try another one.' : 'Check back soon for news and stories.'}
-              </p>
+            <div className="empty-panel">
+              <h2>{category ? 'Nothing in this category yet' : 'No posts yet'}</h2>
+              <p>{category ? 'Try another category, or see everything.' : 'Check back soon for news and stories.'}</p>
+              {category && <Link href="/news" className="btn btn-indigo">See all posts</Link>}
             </div>
           ) : (
             <>
               {headline && (
-                <div style={{ marginBottom: 32 }}>
+                <div style={{ marginBottom: 32 }} data-reveal>
                   <FeaturedPostCard post={toPostCard(headline, locale)} />
                 </div>
               )}
@@ -118,18 +101,16 @@ export default async function NewsPage({
 
               {/* ── Pagination ──────────────────────────────────────────── */}
               {totalPages > 1 && (
-                <nav aria-label="Pagination" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 48 }}>
+                <nav aria-label="Pagination" className="pager">
                   {page > 1 ? (
-                    <Link href={pageHref(category, page - 1)} className="btn btn-outline-primary" style={{ padding: '9px 20px', fontSize: 14 }}>
-                      ← Newer
+                    <Link href={pageHref(category, page - 1)} className="btn btn-outline-primary"><ArrowIcon direction="left" size={14} /> Newer
                     </Link>
                   ) : <span />}
-                  <span style={{ fontSize: 14, color: 'var(--color-text-muted)' }}>
+                  <span className="pager__label">
                     Page {page} of {totalPages}
                   </span>
                   {page < totalPages ? (
-                    <Link href={pageHref(category, page + 1)} className="btn btn-outline-primary" style={{ padding: '9px 20px', fontSize: 14 }}>
-                      Older →
+                    <Link href={pageHref(category, page + 1)} className="btn btn-outline-primary">Older <ArrowIcon size={14} />
                     </Link>
                   ) : <span />}
                 </nav>

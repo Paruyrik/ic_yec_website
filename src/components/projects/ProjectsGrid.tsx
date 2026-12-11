@@ -3,7 +3,6 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Project } from '@/payload-types'
-import { LiveBadge } from '@/components/ui/LiveBadge'
 import { deriveProjectStatus, type ProjectFilters } from '@/lib/projects'
 import { loadMoreProjects } from '@/app/(frontend)/projects/actions'
 
@@ -23,99 +22,67 @@ function dateRange(p: Project): string {
   return ''
 }
 
-const STATUS_STYLE: Record<string, { bg: string; text: string; label: string }> = {
-  ongoing:   { bg: '#EAF3DE', text: '#3B6D11', label: 'Ongoing' },
-  completed: { bg: '#E6F1FB', text: '#0C447C', label: 'Completed' },
-  upcoming:  { bg: '#FAEEDA', text: '#633806', label: 'Upcoming' },
+const STATUS_LABEL: Record<string, string> = {
+  ongoing:   'Happening now',
+  completed: 'Completed',
+  upcoming:  'Upcoming',
 }
 
-const ROLE_BADGE: Record<string, { bg: string; text: string; label: string }> = {
-  coordinator: { bg: '#EDE9FE', text: '#5B21B6', label: '⭐ Coordinated' },
-  partner:     { bg: '#D1FAE5', text: '#065F46', label: '🤝 Partnership' },
+const ROLE_LABEL: Record<string, string> = {
+  coordinator: 'Coordinated by IC-YEC',
+  partner:     'Partner project',
 }
 
-const THEME_COLORS: Record<string, string> = {
-  art:                  '#3D3785',
-  sport:                '#4F9A5E',
-  'emotional-intelligence': '#0891B2',
-  training:             '#D97706',
-  inclusion:            '#7C3AED',
-  digital:              '#0C447C',
-  environment:          '#3B6D11',
+const THEME_LABEL: Record<string, string> = {
+  art: 'Art',
+  sport: 'Sport',
+  'emotional-intelligence': 'Emotional intelligence',
+  training: 'Training',
+  inclusion: 'Inclusion',
+  digital: 'Digital',
+  environment: 'Environment',
 }
 
 // ── card ────────────────────────────────────────────────────────────────────────
 
-function ProjectCard({ p }: { p: any }) {
+function ProjectCard({ p, index }: { p: any; index: number }) {
   const title    = localStr(p.title)
   const summary  = localStr(p.summary)
   const statusKey = deriveProjectStatus(p.startDate, p.endDate)
-  const status   = STATUS_STYLE[statusKey]
   const themes: string[] = Array.isArray(p.theme) ? p.theme : p.theme ? [p.theme] : []
   const countries: string[] = (p.countries ?? []).map((c: any) => c.country).filter(Boolean)
   const coverUrl = p.coverImage?.url ?? null
-  const roleBadge = ROLE_BADGE[p.projectRole as string] ?? null
+  const role = ROLE_LABEL[p.projectRole as string] ?? null
+  const when = dateRange(p)
+  const where = countries.length > 0 ? `${countries.slice(0, 3).join(', ')}${countries.length > 3 ? ` +${countries.length - 3}` : ''}` : ''
 
   return (
-    <Link href={`/projects/${p.slug}`} style={{ textDecoration: 'none' }}>
-      <div className="card" style={{ height: '100%' }}>
-        <div
-          className={`card__poster${coverUrl ? ' card__poster--image' : ''}`}
-          style={{
-            ...(coverUrl
-              ? ({ '--poster': `url(${coverUrl})` } as React.CSSProperties)
-              : {
-                  background: `linear-gradient(135deg, ${THEME_COLORS[themes[0]] ?? '#3D3785'}22 0%, ${THEME_COLORS[themes[0]] ?? '#3D3785'}44 100%)`,
-                }),
-            display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', padding: 12,
-          }}
-        >
-          <span style={{
-            padding: '3px 10px', borderRadius: 100, fontSize: 11, fontWeight: 500,
-            background: status.bg, color: status.text,
-          }}>
-            {status.label}
-          </span>
-          {statusKey === 'ongoing' && <LiveBadge variant="live" />}
+    <Link href={`/projects/${p.slug}`} className="card project-tile" data-reveal data-reveal-delay={index % 3}>
+      <div
+        className={`card__poster${coverUrl ? ' card__poster--image' : ' project-tile__blank'}`}
+        style={coverUrl ? ({ '--poster': `url(${coverUrl})` } as React.CSSProperties) : undefined}
+      >
+        {!coverUrl && <span className="project-tile__initial" aria-hidden="true">{title.slice(0, 1)}</span>}
+      </div>
+
+      <div className="card__body">
+        <div className="card__meta">
+            <span className={`project-tile__status project-tile__status--${statusKey}`}>
+              {statusKey === 'ongoing' && <span className="dot dot--pulse" />}
+              {STATUS_LABEL[statusKey]}
+            </span>
+            {themes.slice(0, 2).map((t) => <span key={t} className="badge badge--purple">{THEME_LABEL[t] ?? t}</span>)}
+            {role && <span className="badge project-tile__role">{role}</span>}
         </div>
-
-        <div className="card__body">
-          {(themes.length > 0 || roleBadge) && (
-            <div className="card__meta">
-              {themes.slice(0, 3).map((t) => (
-                <span key={t} style={{
-                  padding: '2px 8px', borderRadius: 100, fontSize: 10, fontWeight: 500,
-                  textTransform: 'uppercase', letterSpacing: '0.06em',
-                  background: `${THEME_COLORS[t] ?? '#3D3785'}18`,
-                  color: THEME_COLORS[t] ?? '#3D3785',
-                }}>
-                  {t}
-                </span>
-              ))}
-              {roleBadge && (
-                <span style={{
-                  padding: '2px 8px', borderRadius: 100, fontSize: 10, fontWeight: 600,
-                  background: roleBadge.bg, color: roleBadge.text,
-                }}>
-                  {roleBadge.label}
-                </span>
-              )}
-            </div>
-          )}
-
-          <h3 className="card__title">{title}</h3>
-          {summary && (
-            <p className="card__desc">{summary.slice(0, 110)}{summary.length > 110 ? '…' : ''}</p>
-          )}
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, fontSize: 12, color: 'var(--color-text-muted)', marginTop: 'auto' }}>
-            {dateRange(p) && <span>🗓 {dateRange(p)}</span>}
-            {countries.length > 0 && <span>🌍 {countries.slice(0, 3).join(', ')}{countries.length > 3 ? ` +${countries.length - 3}` : ''}</span>}
-            {p.participants > 0 && <span>👥 {p.participants}</span>}
-          </div>
-
-          <span className="card__link" style={{ marginTop: 12 }}>View project →</span>
-        </div>
+        <h3 className="card__title">{title}</h3>
+        {summary && <p className="card__desc">{summary.slice(0, 120)}{summary.length > 120 ? '…' : ''}</p>}
+        {(when || where || p.participants > 0) && (
+          <dl className="project-tile__facts">
+            {when && <div><dt>When</dt><dd>{when}</dd></div>}
+            {where && <div><dt>Where</dt><dd>{where}</dd></div>}
+            {p.participants > 0 && <div><dt>People</dt><dd>{p.participants}</dd></div>}
+          </dl>
+        )}
       </div>
     </Link>
   )
@@ -181,10 +148,13 @@ export function ProjectsGrid({
 
   if (projects.length === 0) {
     return (
-      <div style={{ textAlign: 'center', padding: '64px 0', color: 'var(--color-text-muted)' }}>
-        {hasFilter
-          ? 'No projects match your filters. Try adjusting your search.'
-          : 'No projects yet. Check back soon.'}
+      <div className="empty-panel">
+        <p>
+          {hasFilter
+            ? 'No projects match these filters. Try another theme or clear the search.'
+            : 'No projects published yet.'}
+        </p>
+        {hasFilter && <Link href="/projects#projects-grid" className="btn btn-outline-primary">Clear filters</Link>}
       </div>
     )
   }
@@ -192,8 +162,8 @@ export function ProjectsGrid({
   return (
     <>
       <div className="grid-3">
-        {projects.map((p) => (
-          <ProjectCard key={p.id} p={p} />
+        {projects.map((p, i) => (
+          <ProjectCard key={p.id} p={p} index={i} />
         ))}
       </div>
 
@@ -202,8 +172,8 @@ export function ProjectsGrid({
         <div ref={sentinelRef} style={{ height: 1 }} aria-hidden />
       )}
       {loading && (
-        <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--color-text-muted)', fontSize: 14 }}>
-          Loading more projects…
+        <div className="grid-3" style={{ marginTop: 24 }} aria-label="Loading more projects">
+          {[0, 1, 2].map((i) => <div key={i} className="skeleton-card" />)}
         </div>
       )}
     </>

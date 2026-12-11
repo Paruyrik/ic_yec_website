@@ -7,6 +7,12 @@ import { HomeMapClient as ProjectsMap } from '@/components/home/HomeMapClient'
 import { ThemeImpactGrid } from '@/components/projects/ThemeImpactGrid'
 import { ProjectsFilterBar } from '@/components/projects/ProjectsFilterBar'
 import { ProjectsGrid } from '@/components/projects/ProjectsGrid'
+import { PageHero } from '@/components/ui/PageHero'
+
+export const metadata = {
+  title: 'Projects - IC-YEC',
+  description: 'Youth exchanges, training courses and local initiatives run by IC-YEC and its partners.',
+}
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -131,102 +137,24 @@ export default async function ProjectsPage({
 
   return (
     <>
-      {/* Page hero */}
-      <div style={{ background: 'var(--color-primary)', padding: '56px 0 44px' }}>
+      <PageHero
+        crumbs={[{ label: 'Projects' }]}
+        title="Our projects"
+        lede="Exchanges, trainings and local initiatives we run or join with partners across Europe, most of them co-funded by Erasmus+."
+        aside={autoStats.length > 0 ? (
+          <dl className="hero-stats">
+            {autoStats.filter((s: any) => s.value && !['0', '-'].includes(String(s.value))).slice(0, 3).map((s: any, i: number) => (
+              <div key={i}><dt>{localStr(s.label)}</dt><dd data-count>{s.value}</dd></div>
+            ))}
+          </dl>
+        ) : undefined}
+      />
+
+      {/* Projects grid first: it's what people come here for */}
+      <section id="projects-grid" className="section section--paper" style={{ paddingTop: 48, scrollMarginTop: 60 }}>
         <div className="container">
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 8 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link> / Projects
-          </p>
-          <h1 style={{ color: 'white', fontSize: 36 }}>Our Projects</h1>
-          <p style={{ color: 'rgba(255,255,255,0.72)', fontSize: 16, marginTop: 10, maxWidth: 560 }}>
-            Non-formal education and youth mobility initiatives co-funded by the Erasmus+ Programme.
-          </p>
-        </div>
-      </div>
-
-      {/* Impact stats bar */}
-      {autoStats.length > 0 && (
-        <div style={{ background: 'var(--color-dark)', padding: '20px 0' }}>
-          <div className="container">
-            <div style={{ display: 'flex', gap: 0, flexWrap: 'wrap' }}>
-              {autoStats.map((s: any, i: number) => (
-                <div key={i} style={{
-                  flex: '1 1 160px', textAlign: 'center', padding: '12px 24px',
-                  borderRight: i < autoStats.length - 1 ? '1px solid rgba(255,255,255,0.1)' : 'none',
-                }}>
-                  {s.icon && <div style={{ fontSize: 22, marginBottom: 4 }}>{s.icon}</div>}
-                  <div style={{ fontSize: 28, fontWeight: 500, color: 'var(--color-accent)' }}>{s.value}</div>
-                  <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>{localStr(s.label)}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Map section */}
-      {mapEnabled && (
-        <section style={{ paddingTop: 56, paddingBottom: 48, background: '#0f0e1a' }}>
-          <div className="container">
-            <div style={{ marginBottom: 28 }}>
-              <p style={{ fontSize: 12, fontWeight: 500, letterSpacing: '0.1em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.5)', marginBottom: 8 }}>
-                Our reach
-              </p>
-              <h2 style={{ fontSize: 28, color: 'white' }}>{mapTitle}</h2>
-              {mapSubtitle && (
-                <p style={{ marginTop: 10, fontSize: 16, color: 'rgba(255,255,255,0.6)', maxWidth: 560 }}>
-                  {mapSubtitle}
-                </p>
-              )}
-            </div>
-            <ProjectsMap
-              activeCountries={allCountries}
-              cities={configuredCities.length > 0 ? configuredCities : undefined}
-              activeCountryColor={activeCountryColor}
-              homeCityColor={homeCityColor}
-              partnerCityColor={partnerCityColor}
-              inactiveColor={inactiveColor}
-              backgroundColor={mapBackground}
-              legend={mapLegend}
-              countryCounts={countryCounts}
-              projectPoints={projectPoints}
-              enableCountryLinks
-            />
-            {allCountries.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>
-                {allCountries.sort().map((c) => (
-                  <span key={c} style={{
-                    padding: '4px 12px', borderRadius: 100,
-                    background: 'rgba(255,255,255,0.08)',
-                    color: 'rgba(255,255,255,0.75)',
-                    fontSize: 13, fontWeight: 500,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                  }}>
-                    {c}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Theme impact grid */}
-      {(() => {
-        const themes = ss?.themeImpact?.themes ?? []
-        return themes.length > 0 ? <ThemeImpactGrid themes={themes} /> : null
-      })()}
-
-      {/* Projects grid */}
-      <section id="projects-grid" className="section section--tint">
-        <div className="container">
-          <div style={{ marginBottom: 24 }}>
-            <h2 style={{ fontSize: 26, marginBottom: 20 }}>All Projects</h2>
-
-            {/* Filter bar - wrapped in Suspense because it uses useSearchParams */}
-            <Suspense fallback={
-              <div style={{ height: 42, background: 'rgba(255,255,255,0.5)', borderRadius: 8, animation: 'pulse 1.5s infinite' }} />
-            }>
+          <div style={{ marginBottom: 40 }}>
+            <Suspense fallback={<div className="skeleton-card" style={{ height: 112, borderRadius: 24 }} />}>
               <ProjectsFilterBar
                 total={totalDocs}
                 currentStatus={currentStatus}
@@ -252,6 +180,50 @@ export default async function ProjectsPage({
           />
         </div>
       </section>
+
+      {mapEnabled && (
+        <section className="map-section">
+          <div className="container">
+            <div className="section-header" data-reveal>
+              <div>
+                <h2 className="section-header__title" style={{ color: '#fff' }}>{mapTitle}</h2>
+                <p className="section-header__lede" style={{ color: 'rgba(255,255,255,.68)' }}>
+                  {mapSubtitle || 'Click a country to see the projects that took place there.'}
+                </p>
+              </div>
+            </div>
+            <div data-reveal>
+              <ProjectsMap
+                activeCountries={allCountries}
+                cities={configuredCities.length > 0 ? configuredCities : undefined}
+                activeCountryColor={activeCountryColor}
+                homeCityColor={homeCityColor}
+                partnerCityColor={partnerCityColor}
+                inactiveColor={inactiveColor}
+                backgroundColor={mapBackground}
+                legend={mapLegend}
+                countryCounts={countryCounts}
+                projectPoints={projectPoints}
+                enableCountryLinks
+              />
+            </div>
+            {allCountries.length > 0 && (
+              <nav aria-label="Projects by country" className="chips" style={{ marginTop: 28 }}>
+                {[...allCountries].sort().map((c) => (
+                  <Link key={c} href={`/projects?country=${encodeURIComponent(c)}#projects-grid`} className="country-chip">
+                    {c}<span className="count">{countryCounts[c] ?? 0}</span>
+                  </Link>
+                ))}
+              </nav>
+            )}
+          </div>
+        </section>
+      )}
+
+      {(() => {
+        const themes = ss?.themeImpact?.themes ?? []
+        return themes.length > 0 ? <ThemeImpactGrid themes={themes} /> : null
+      })()}
     </>
   )
 }
