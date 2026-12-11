@@ -6,23 +6,24 @@ import { CookieBanner } from '@/components/ui/CookieBanner'
 import { RevealObserver } from '@/components/motion/RevealObserver'
 import './styles.css'
 
+// All three are variable fonts. Load them without a `weight` list so Google
+// returns one file per subset. Listing static weights makes Google repeat the
+// same file URL for every weight, which breaks Turbopack's font loader on
+// Vercel ("next/font/google queries have exactly one entry").
 const display = Unbounded({
   subsets: ['latin', 'cyrillic'],
-  weight: ['500', '600', '700'],
   variable: '--font-display',
   display: 'swap',
 })
 
 const text = Onest({
   subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-text',
   display: 'swap',
 })
 
 const armenian = Noto_Sans_Armenian({
   subsets: ['armenian'],
-  weight: ['400', '500', '600', '700'],
   variable: '--font-armenian',
   display: 'swap',
 })
