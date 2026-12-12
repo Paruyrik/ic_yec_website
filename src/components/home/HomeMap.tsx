@@ -1,14 +1,16 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ComposableMap,
   Geographies,
   Geography,
   Marker,
+  useMapContext,
 } from 'react-simple-maps'
 import { countryToISO } from '@/lib/countryIso'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
 
 const GEO_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'
 
@@ -44,7 +46,6 @@ export interface HomeMapProps {
   activeCountryColor?: string
   homeCityColor?: string
   partnerCityColor?: string
-  // Enhanced (opt-in) behaviour
   inactiveColor?: string
   backgroundColor?: string
   legend?: { active?: string; home?: string; city?: string }
@@ -55,10 +56,145 @@ export interface HomeMapProps {
 
 type Tooltip = { x: number; y: number; w: number; content: string } | null
 type ProjectRef = { title: string; slug: string }
-type PointGroup = { lat: number; lng: number; city: string; country: string; projects: ProjectRef[] }
+type PointGroup = {
+  lat: number
+  lng: number
+  city: string
+  country: string
+  iso: string | null
+  projects: ProjectRef[]
+  /** order the route is drawn in (nearest to HQ first) */
+  order: number
+}
 type Popup = { x: number; y: number; w: number; group: PointGroup } | null
 
 const PROJECT_PIN_COLOR = '#F4B740'
+const SPOT_MS = 3800
+
+// Timeline of the entrance, in seconds after the map scrolls into view.
+const T_COUNTRIES = 0.15 // countries light up in a wave from HQ
+const T_ROUTES = 0.7 // first route leaves Yerevan
+const ROUTE_STAGGER = 0.14
+const ROUTE_DRAW = 1.1
+
+function distance(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  return Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(((a.lat + b.lat) / 2) * (Math.PI / 180)))
+}
+
+/** A curve that lifts away from the straight line, like a flight path. */
+function arcD([x1, y1]: [number, number], [x2, y2]: [number, number]) {
+  const mx = (x1 + x2) / 2
+  const my = (y1 + y2) / 2
+  const dx = x2 - x1
+  const dy = y2 - y1
+  const len = Math.hypot(dx, dy) || 1
+  let nx = -dy / len
+  let ny = dx / len
+  if (ny > 0) { nx = -nx; ny = -ny }
+  const lift = len * 0.24
+  return `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${(mx + nx * lift).toFixed(1)} ${(my + ny * lift).toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`
+}
+
+const MAP_W = 800
+const MAP_H = 500
+const mercY = (lat: number) => Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+const invMercY = (y: number) => (Math.atan(Math.exp(y)) * 360) / Math.PI - 90
+
+/**
+ * Frame the map around Europe and the Caucasus, widened as needed so every
+ * pin from the CMS (Canary Islands, Nordics, Central Asia...) stays in view.
+ */
+function fitFrame(points: { lat: number; lng: number }[]) {
+  let lngMin = -10, lngMax = 50, latMin = 36, latMax = 60
+  for (const p of points) {
+    lngMin = Math.min(lngMin, p.lng - 4)
+    lngMax = Math.max(lngMax, p.lng + 4)
+    latMin = Math.min(latMin, p.lat - 3)
+    latMax = Math.max(latMax, p.lat + 3)
+  }
+  latMin = Math.max(latMin, -70)
+  latMax = Math.min(latMax, 78)
+  const yMin = mercY(latMin)
+  const yMax = mercY(latMax)
+  const scale = Math.min(MAP_W / (((lngMax - lngMin) * Math.PI) / 180), MAP_H / (yMax - yMin))
+  return {
+    scale: Math.round(scale),
+    center: [(lngMin + lngMax) / 2, invMercY((yMin + yMax) / 2)] as [number, number],
+  }
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReduced(mq.matches)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+  return reduced
+}
+
+/** Routes from HQ to every project location, drawn inside the map's projection. */
+function Routes({
+  home,
+  groups,
+  hotIndex,
+  hoverISO,
+  live,
+  comets,
+}: {
+  home: { lat: number; lng: number }
+  groups: PointGroup[]
+  hotIndex: number
+  hoverISO: string | null
+  live: boolean
+  comets: boolean
+}) {
+  const { projection } = useMapContext()
+  const from = projection([home.lng, home.lat]) as [number, number] | null
+  if (!from) return null
+
+  return (
+    <g className="hm-routes" aria-hidden="true">
+      {groups.map((g, i) => {
+        const to = projection([g.lng, g.lat]) as [number, number] | null
+        if (!to || Math.hypot(to[0] - from[0], to[1] - from[1]) < 6) return null
+        const d = arcD(from, to)
+        const id = `hm-route-${i}`
+        const hot = i === hotIndex || (hoverISO !== null && g.iso === hoverISO)
+        const dim = hoverISO !== null && g.iso !== hoverISO
+        const delay = T_ROUTES + g.order * ROUTE_STAGGER
+        return (
+          <g key={id} className={`hm-route${hot ? ' is-hot' : ''}${dim ? ' is-dim' : ''}`}>
+            <path id={id} d={d} pathLength={1} className="hm-route__glow" />
+            <path
+              d={d}
+              pathLength={1}
+              className={`hm-route__line${live ? ' is-live' : ''}`}
+              style={{ animationDelay: `${delay}s` }}
+            />
+            {comets && (
+              <circle r={2.2} className="hm-comet">
+                <animateMotion dur="3.2s" begin={`${-(i * 0.53) % 3.2}s`} repeatCount="indefinite" rotate="auto">
+                  <mpath href={`#${id}`} />
+                </animateMotion>
+                <animate
+                  attributeName="opacity"
+                  values="0;1;1;0"
+                  keyTimes="0;0.12;0.82;1"
+                  dur="3.2s"
+                  begin={`${-(i * 0.53) % 3.2}s`}
+                  repeatCount="indefinite"
+                />
+              </circle>
+            )}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
 
 export function HomeMap({
   activeCountries = [],
@@ -74,45 +210,109 @@ export function HomeMap({
   enableCountryLinks = false,
 }: HomeMapProps) {
   const router = useRouter()
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const reduced = usePrefersReducedMotion()
   const [tooltip, setTooltip] = useState<Tooltip>(null)
   const [hoveredCity, setHoveredCity] = useState<string | null>(null)
+  const [hoverISO, setHoverISO] = useState<string | null>(null)
   const [popup, setPopup] = useState<Popup>(null)
+  const [inView, setInView] = useState(false)
+  const [settled, setSettled] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [spot, setSpot] = useState(0)
 
   const displayCities = cities && cities.length > 0 ? cities : HQ_FALLBACK
+  const home = displayCities.find((c) => c.isHome) ?? HQ_FALLBACK[0]
 
-  // Highlight countries strictly from the real partner-country list. A city
-  // dot must NOT force its whole country to light up (that previously caused
-  // default-city countries like Germany/Belgium/Netherlands/Portugal/Czechia
-  // to appear active even when no project listed them).
-  const allActiveCountries = activeCountries
+  // Highlight countries strictly from the real partner-country list.
+  const { activeISO, countByISO, nameByISO } = useMemo(() => {
+    const activeISO = new Set<string>()
+    const countByISO: Record<string, number> = {}
+    const nameByISO: Record<string, string> = {}
+    for (const name of activeCountries) {
+      const iso = countryToISO(name)
+      if (!iso) continue
+      activeISO.add(iso)
+      if (!nameByISO[iso]) nameByISO[iso] = name
+      if (countryCounts && countryCounts[name]) countByISO[iso] = (countByISO[iso] ?? 0) + countryCounts[name]
+    }
+    return { activeISO, countByISO, nameByISO }
+  }, [activeCountries, countryCounts])
 
-  // ISO-keyed lookups so matching is robust regardless of name spelling.
-  const activeISO = new Set<string>()
-  const countByISO: Record<string, number> = {}
-  const nameByISO: Record<string, string> = {}
-  for (const name of allActiveCountries) {
-    const iso = countryToISO(name)
-    if (!iso) continue
-    activeISO.add(iso)
-    if (!nameByISO[iso]) nameByISO[iso] = name
-    if (countryCounts && countryCounts[name]) countByISO[iso] = (countByISO[iso] ?? 0) + countryCounts[name]
-  }
-
-  const activeHighlight = activeCountryColor + 'cc'
-  const activeHover = activeCountryColor
-
-  // Deduplicate project pins by coordinate so multiple projects at the same
-  // venue (e.g. several exchanges in one city) collapse into a single pin.
-  const pointGroups: PointGroup[] = (() => {
-    const m = new Map<string, PointGroup>()
+  // Collapse projects at the same venue into one pin, then order the pins by
+  // distance from HQ so the routes fan out from Yerevan.
+  const groups: PointGroup[] = useMemo(() => {
+    const m = new Map<string, Omit<PointGroup, 'order'>>()
     for (const p of projectPoints) {
       const key = `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`
       const g = m.get(key)
-      if (g) g.projects.push({ title: p.title, slug: p.slug })
-      else m.set(key, { lat: p.lat, lng: p.lng, city: p.city, country: p.country, projects: [{ title: p.title, slug: p.slug }] })
+      if (g) {
+        if (!g.projects.some((x) => x.slug === p.slug)) g.projects.push({ title: p.title, slug: p.slug })
+      } else {
+        m.set(key, {
+          lat: p.lat, lng: p.lng, city: p.city, country: p.country,
+          iso: countryToISO(p.country), projects: [{ title: p.title, slug: p.slug }],
+        })
+      }
     }
     return [...m.values()]
-  })()
+      .sort((a, b) => distance(home, a) - distance(home, b))
+      .map((g, order) => ({ ...g, order }))
+  }, [projectPoints, home])
+
+  // When does each active country light up? In a wave spreading out from HQ,
+  // using the nearest project pin in that country (or its list position).
+  const countryDelay = useMemo(() => {
+    const out: Record<string, number> = {}
+    const isoList = [...activeISO]
+    isoList.forEach((iso, idx) => {
+      const g = groups.find((x) => x.iso === iso)
+      const km = g ? distance(home, g) : 10 + idx * 2
+      out[iso] = T_COUNTRIES + km * 0.028
+    })
+    return out
+  }, [activeISO, groups, home])
+
+  const frame = useMemo(
+    () => fitFrame([home, ...displayCities, ...groups]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [groups, cities],
+  )
+
+  const lastRouteEnd = T_ROUTES + Math.max(0, groups.length - 1) * ROUTE_STAGGER + ROUTE_DRAW
+
+  // Start the entrance once the map is on screen.
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true)
+          io.disconnect()
+        }
+      },
+      { threshold: 0.3 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!inView) return
+    if (reduced) { setSettled(true); return }
+    const t = window.setTimeout(() => setSettled(true), lastRouteEnd * 1000)
+    return () => window.clearTimeout(t)
+  }, [inView, reduced, lastRouteEnd])
+
+  // Auto tour: spotlight one project location after another.
+  useEffect(() => {
+    if (!settled || paused || reduced || groups.length < 2 || popup) return
+    const t = window.setInterval(() => setSpot((s) => (s + 1) % groups.length), SPOT_MS)
+    return () => window.clearInterval(t)
+  }, [settled, paused, reduced, groups.length, popup])
+
+  const spotGroup = settled && groups.length > 0 ? groups[spot % groups.length] : null
 
   function svgPos(e: React.MouseEvent) {
     const svg = (e.target as SVGElement).closest('svg')
@@ -125,9 +325,13 @@ export function HomeMap({
     if (!activeISO.has(iso)) return
     const pos = svgPos(e)
     if (!pos) return
+    setHoverISO(iso)
     const count = countByISO[iso]
     const label = nameByISO[iso] ?? geoName
-    setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: count ? `${label} — ${count} project${count !== 1 ? 's' : ''}` : label })
+    setTooltip({
+      x: pos.x, y: pos.y - 12, w: pos.w,
+      content: count ? `${label}: ${count} project${count !== 1 ? 's' : ''}` : label,
+    })
   }
 
   function onCountryClick(iso: string) {
@@ -136,199 +340,247 @@ export function HomeMap({
     if (name) router.push(`/projects?country=${encodeURIComponent(name)}#projects-grid`)
   }
 
-  const renderMarkers = () => (
-    <>
-      {displayCities.map((city) => {
-        const isHovered = hoveredCity === city.city
-        const dotColor = city.isHome ? homeCityColor : partnerCityColor
-        const ringAnim = city.isHome ? 'homePulseHome' : 'homePulseRing'
-        const dotRadius = city.isHome ? 5 : 3.5
-        const ringStart = city.isHome ? 8 : 6
-        return (
-          <Marker
-            key={`city-${city.city}`}
-            coordinates={[city.lng, city.lat]}
-            onMouseEnter={(e: React.MouseEvent) => {
-              const pos = svgPos(e)
-              if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: `${city.city}, ${city.country}` })
-              setHoveredCity(city.city)
-            }}
-            onMouseLeave={() => { setTooltip(null); setHoveredCity(null) }}
-            style={{ cursor: 'pointer' }}
-          >
-            <circle r={ringStart} fill={dotColor} opacity={0} style={{ animation: `${ringAnim} 2.4s ease-out infinite` }} />
-            <circle r={dotRadius} fill={dotColor} stroke={city.isHome ? '#fff' : activeCountryColor} strokeWidth={city.isHome ? 1.5 : 1} style={{ transition: 'r 0.2s' }} />
-            {(city.isHome || isHovered) && (
-              <text textAnchor="middle" y={city.isHome ? -10 : -8} style={{
-                fontSize: city.isHome ? 9 : 7.5,
-                fill: city.isHome ? homeCityColor : 'rgba(255,255,255,0.8)',
-                fontFamily: 'system-ui', pointerEvents: 'none', fontWeight: city.isHome ? 600 : 400,
-              }}>
-                {city.isHome ? '★ ' : ''}{city.city}
-              </text>
-            )}
-          </Marker>
-        )
-      })}
-
-      {pointGroups.map((g, i) => {
-        const n = g.projects.length
-        return (
-          <Marker
-            key={`grp-${g.lat},${g.lng}-${i}`}
-            coordinates={[g.lng, g.lat]}
-            onMouseEnter={(e: React.MouseEvent) => {
-              const pos = svgPos(e)
-              if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: n === 1 ? `${g.projects[0].title} — ${g.city}` : `${g.city} — ${n} projects` })
-            }}
-            onMouseLeave={() => setTooltip(null)}
-            onClick={(e: React.MouseEvent) => {
-              const pos = svgPos(e)
-              if (pos) setPopup({ x: pos.x, y: pos.y, w: pos.w, group: g })
-              setTooltip(null)
-            }}
-            style={{ cursor: 'pointer' }}
-          >
-            {n > 1 ? (
-              <>
-                <circle r={7} fill={PROJECT_PIN_COLOR} stroke="#0f0e1a" strokeWidth={1.2} />
-                <text textAnchor="middle" dominantBaseline="central" style={{ fontSize: 8, fontWeight: 700, fill: '#0f0e1a', pointerEvents: 'none' }}>{n}</text>
-              </>
-            ) : (
-              <>
-                <circle r={4.5} fill={PROJECT_PIN_COLOR} stroke="#0f0e1a" strokeWidth={1.2} />
-                <circle r={1.6} fill="#0f0e1a" />
-              </>
-            )}
-          </Marker>
-        )
-      })}
-    </>
-  )
-
-  const geographies = (
-    <Geographies geography={GEO_URL}>
-      {({ geographies }) =>
-        geographies.map((geo) => {
-          const iso = geo.id as string
-          const isActive = activeISO.has(iso)
-          const clickable = isActive && enableCountryLinks
-          return (
-            <Geography
-              key={geo.rsmKey}
-              geography={geo}
-              fill={isActive ? activeHighlight : inactiveColor}
-              stroke={backgroundColor}
-              strokeWidth={0.6}
-              onMouseEnter={(e: React.MouseEvent) => onCountryEnter(e, iso, geo.properties?.name)}
-              onMouseMove={(e: React.MouseEvent) => onCountryEnter(e, iso, geo.properties?.name)}
-              onMouseLeave={() => setTooltip(null)}
-              onClick={() => onCountryClick(iso)}
-              style={{
-                default: { outline: 'none', opacity: isActive ? 1 : 0.7, cursor: clickable ? 'pointer' : 'default' },
-                hover: { outline: 'none', fill: isActive ? activeHover : '#2d2b52', opacity: 1, cursor: clickable ? 'pointer' : 'default' },
-                pressed: { outline: 'none' },
-              }}
-            />
-          )
-        })
-      }
-    </Geographies>
-  )
+  const playing = inView && !reduced
+  const stateClass = reduced ? ' is-static' : inView ? ' is-playing' : ''
 
   return (
-    <div style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', background: backgroundColor }}>
-      <style>{`
-        @keyframes homePulseRing { 0% { r: 6; opacity: 0.6; } 70% { r: 16; opacity: 0; } 100% { r: 16; opacity: 0; } }
-        @keyframes homePulseHome { 0% { r: 8; opacity: 0.7; } 70% { r: 22; opacity: 0; } 100% { r: 22; opacity: 0; } }
-      `}</style>
+    <div className="hm-wrap">
+      <div
+        ref={wrapRef}
+        className={`hm${stateClass}`}
+        style={{ background: backgroundColor, ['--hm-active' as string]: activeCountryColor }}
+        onPointerEnter={() => setPaused(true)}
+        onPointerLeave={() => { setPaused(false); setHoverISO(null) }}
+      >
+        <ComposableMap
+          width={MAP_W}
+          height={MAP_H}
+          projection="geoMercator"
+          projectionConfig={frame}
+          style={{ width: '100%', height: 'auto', display: 'block' }}
+        >
+          <defs>
+            <radialGradient id="hm-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor={homeCityColor} stopOpacity="0.45" />
+              <stop offset="100%" stopColor={homeCityColor} stopOpacity="0" />
+            </radialGradient>
+          </defs>
 
-      <ComposableMap projectionConfig={{ scale: 680, center: [22, 51] }} style={{ width: '100%', height: 'auto' }}>
-        {geographies}
-        {renderMarkers()}
-      </ComposableMap>
+          <Geographies geography={GEO_URL}>
+            {({ geographies }) =>
+              geographies.map((geo) => {
+                const iso = geo.id as string
+                const isActive = activeISO.has(iso)
+                const lit = isActive && (inView || reduced)
+                const clickable = isActive && enableCountryLinks
+                const hovered = hoverISO === iso
+                return (
+                  <Geography
+                    key={geo.rsmKey}
+                    geography={geo}
+                    className={`hm-country${isActive ? ' is-active' : ''}${lit ? ' is-lit' : ''}`}
+                    fill={lit ? (hovered ? activeCountryColor : activeCountryColor + 'cc') : inactiveColor}
+                    stroke={backgroundColor}
+                    strokeWidth={0.6}
+                    tabIndex={clickable ? 0 : -1}
+                    aria-label={clickable ? `${nameByISO[iso] ?? geo.properties?.name}: show projects` : undefined}
+                    onMouseEnter={(e: React.MouseEvent) => onCountryEnter(e, iso, geo.properties?.name)}
+                    onMouseMove={(e: React.MouseEvent) => onCountryEnter(e, iso, geo.properties?.name)}
+                    onMouseLeave={() => { setTooltip(null); setHoverISO(null) }}
+                    onClick={() => onCountryClick(iso)}
+                    onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') onCountryClick(iso) }}
+                    style={{
+                      default: {
+                        outline: 'none',
+                        opacity: isActive ? 1 : 0.7,
+                        cursor: clickable ? 'pointer' : 'default',
+                        transitionDelay: lit && !reduced && !settled ? `${countryDelay[iso] ?? 0}s` : '0s',
+                      },
+                      hover: { outline: 'none', fill: isActive && lit ? activeCountryColor : '#2d2b52', opacity: 1, cursor: clickable ? 'pointer' : 'default' },
+                      pressed: { outline: 'none' },
+                    }}
+                  />
+                )
+              })
+            }
+          </Geographies>
 
-      {tooltip && (
-        <div style={{
-          position: 'absolute', top: tooltip.y,
-          // Flip to the left of the cursor near the right edge so it never clips.
-          ...(tooltip.x > tooltip.w * 0.6
-            ? { right: tooltip.w - tooltip.x + 14 }
-            : { left: tooltip.x + 14 }),
-          background: 'rgba(255,255,255,0.95)', color: '#1A1833',
-          padding: '5px 10px', borderRadius: 7, fontSize: 12, fontWeight: 500,
-          pointerEvents: 'none', maxWidth: 220, boxShadow: '0 2px 10px rgba(0,0,0,0.2)', zIndex: 10,
-        }}>
-          {tooltip.content}
-        </div>
-      )}
+          {/* Soft glow and sonar rings around HQ */}
+          <Marker coordinates={[home.lng, home.lat]}>
+            <circle r={46} fill="url(#hm-glow)" className="hm-hq-glow" />
+            {!reduced && (
+              <>
+                <circle r={10} className="hm-sonar" style={{ stroke: homeCityColor }} />
+                <circle r={10} className="hm-sonar hm-sonar--2" style={{ stroke: homeCityColor }} />
+              </>
+            )}
+          </Marker>
 
-      {/* Project point popup */}
-      {popup && (
-        <div style={{
-          position: 'absolute', top: Math.max(popup.y - 10, 8),
-          ...(popup.x > popup.w * 0.55
-            ? { right: popup.w - popup.x + 14 }
-            : { left: popup.x + 14 }),
-          background: 'white', color: '#1A1833', borderRadius: 10, padding: '14px 16px',
-          width: 230, boxShadow: '0 6px 24px rgba(0,0,0,0.28)', zIndex: 20,
-        }}>
-          <button
-            onClick={() => setPopup(null)}
-            aria-label="Close"
-            style={{ position: 'absolute', top: 6, right: 8, border: 'none', background: 'none', cursor: 'pointer', fontSize: 16, color: 'var(--color-text-muted)' }}
-          >×</button>
-          <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginBottom: popup.group.projects.length > 1 ? 8 : 4, paddingRight: 12 }}>
-            📍 {popup.group.city}, {popup.group.country}
-            {popup.group.projects.length > 1 && ` · ${popup.group.projects.length} projects`}
-          </div>
-          {popup.group.projects.length === 1 ? (
-            <>
-              <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 10, paddingRight: 12 }}>
-                {popup.group.projects[0].title}
-              </div>
-              <a href={`/projects/${popup.group.projects[0].slug}`} style={{ fontSize: 13, fontWeight: 500, color: 'var(--color-primary)', textDecoration: 'none' }}>
-                View project →
-              </a>
-            </>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, maxHeight: 220, overflowY: 'auto' }}>
-              {popup.group.projects.map((pr) => (
-                <a key={pr.slug} href={`/projects/${pr.slug}`} style={{ fontSize: 13, color: 'var(--color-primary)', textDecoration: 'none', lineHeight: 1.35 }}>
-                  • {pr.title}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
+          <Routes
+            home={home}
+            groups={groups}
+            hotIndex={spotGroup ? spot % groups.length : -1}
+            hoverISO={hoverISO}
+            live={playing || reduced}
+            comets={settled && !reduced}
+          />
 
-      {/* Legend */}
-      <div style={{
-        position: 'absolute', bottom: 16, left: 16,
-        display: 'flex', flexDirection: 'column', gap: 6,
-        background: 'rgba(15,14,26,0.75)', backdropFilter: 'blur(6px)',
-        borderRadius: 10, padding: '10px 14px', fontSize: 11,
-        color: 'rgba(255,255,255,0.7)', border: '1px solid rgba(255,255,255,0.08)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <span style={{ width: 10, height: 10, borderRadius: 2, background: activeCountryColor, display: 'inline-block' }} />
-          {legend?.active ?? 'Partner countries'}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <span style={{ width: 8, height: 8, borderRadius: '50%', background: homeCityColor, display: 'inline-block' }} />
-          {legend?.home ?? 'IC-YEC headquarters'}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-          <span style={{ width: 7, height: 7, borderRadius: '50%', background: partnerCityColor, display: 'inline-block' }} />
-          {legend?.city ?? 'Partner cities'}
-        </div>
-        {projectPoints.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: PROJECT_PIN_COLOR, display: 'inline-block' }} />
-            Project locations
+          {/* Partner and home cities */}
+          {displayCities.map((city, i) => {
+            const isHovered = hoveredCity === city.city
+            const dotColor = city.isHome ? homeCityColor : partnerCityColor
+            return (
+              <Marker
+                key={`city-${city.city}`}
+                coordinates={[city.lng, city.lat]}
+                onMouseEnter={(e: React.MouseEvent) => {
+                  const pos = svgPos(e)
+                  if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: `${city.city}, ${city.country}` })
+                  setHoveredCity(city.city)
+                }}
+                onMouseLeave={() => { setTooltip(null); setHoveredCity(null) }}
+                style={{ cursor: 'pointer' }}
+              >
+                <g className="hm-pop" style={{ animationDelay: `${city.isHome ? 0.1 : T_ROUTES + i * 0.05}s` }}>
+                  <circle
+                    r={city.isHome ? 5.5 : 3.5}
+                    fill={dotColor}
+                    stroke={city.isHome ? '#fff' : activeCountryColor}
+                    strokeWidth={city.isHome ? 1.6 : 1}
+                  />
+                  {(city.isHome || isHovered) && (
+                    <text
+                      textAnchor="middle"
+                      y={city.isHome ? -12 : -8}
+                      className={city.isHome ? 'hm-label hm-label--home' : 'hm-label'}
+                      style={city.isHome ? { fill: homeCityColor } : undefined}
+                    >
+                      {city.city}
+                    </text>
+                  )}
+                </g>
+              </Marker>
+            )
+          })}
+
+          {/* Project pins: each one lands as its route arrives */}
+          {groups.map((g, i) => {
+            const n = g.projects.length
+            const isSpot = spotGroup === g
+            const arrive = T_ROUTES + g.order * ROUTE_STAGGER + ROUTE_DRAW * 0.85
+            return (
+              <Marker
+                key={`grp-${g.lat},${g.lng}-${i}`}
+                coordinates={[g.lng, g.lat]}
+                onMouseEnter={(e: React.MouseEvent) => {
+                  const pos = svgPos(e)
+                  if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: n === 1 ? `${g.projects[0].title}, ${g.city}` : `${g.city}: ${n} projects` })
+                  setSpot(i)
+                }}
+                onMouseLeave={() => setTooltip(null)}
+                onClick={(e: React.MouseEvent) => {
+                  const pos = svgPos(e)
+                  if (pos) setPopup({ x: pos.x, y: pos.y, w: pos.w, group: g })
+                  setTooltip(null)
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                <g className={`hm-pin${isSpot ? ' is-spot' : ''}`}>
+                  <g className="hm-pop" style={{ animationDelay: `${arrive}s` }}>
+                    <circle r={n > 1 ? 7 : 4.5} className="hm-pin__ring" />
+                    <circle r={n > 1 ? 7 : 4.5} fill={PROJECT_PIN_COLOR} stroke="#0f0e1a" strokeWidth={1.2} className="hm-pin__dot" />
+                    {n > 1 ? (
+                      <text textAnchor="middle" dominantBaseline="central" className="hm-pin__count">{n}</text>
+                    ) : (
+                      <circle r={1.6} fill="#0f0e1a" />
+                    )}
+                    {isSpot && (
+                      <text textAnchor="middle" y={n > 1 ? -12 : -10} className="hm-label hm-label--spot">
+                        {g.city}
+                      </text>
+                    )}
+                  </g>
+                </g>
+              </Marker>
+            )
+          })}
+        </ComposableMap>
+
+        {tooltip && (
+          <div
+            className="hm-tooltip"
+            style={{
+              top: tooltip.y,
+              ...(tooltip.x > tooltip.w * 0.6 ? { right: tooltip.w - tooltip.x + 14 } : { left: tooltip.x + 14 }),
+            }}
+          >
+            {tooltip.content}
           </div>
         )}
+
+        {popup && (
+          <div
+            className="hm-popup"
+            style={{
+              top: Math.max(popup.y - 10, 8),
+              ...(popup.x > popup.w * 0.55 ? { right: popup.w - popup.x + 14 } : { left: popup.x + 14 }),
+            }}
+          >
+            <button className="hm-popup__close" onClick={() => setPopup(null)} aria-label="Close">
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+            </button>
+            <p className="hm-popup__place">
+              {popup.group.city}, {popup.group.country}
+              {popup.group.projects.length > 1 && <span>{popup.group.projects.length} projects</span>}
+            </p>
+            <ul className="hm-popup__list">
+              {popup.group.projects.map((pr) => (
+                <li key={pr.slug}>
+                  <a href={`/projects/${pr.slug}`} className="hm-popup__link">
+                    <span>{pr.title}</span>
+                    <ArrowIcon size={14} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {/* Spotlight card that follows the auto tour */}
+        {spotGroup && !popup && (
+          <div className="hm-spot" aria-live="polite">
+            <div key={`${spot}-${spotGroup.city}`} className="hm-spot__inner">
+              <p className="hm-spot__route">
+                <span className="hm-spot__from">{home.city}</span>
+                <svg width="28" height="8" viewBox="0 0 28 8" aria-hidden="true"><path d="M1 4h24M21 1l4 3-4 3" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <span>{spotGroup.city}</span>
+              </p>
+              <p className="hm-spot__country">{spotGroup.country}</p>
+              <a href={`/projects/${spotGroup.projects[0].slug}`} className="hm-spot__title">
+                <span>{spotGroup.projects[0].title}</span>
+                <ArrowIcon size={15} />
+              </a>
+              {spotGroup.projects.length > 1 && (
+                <p className="hm-spot__more">and {spotGroup.projects.length - 1} more here</p>
+              )}
+            </div>
+            {groups.length > 1 && !reduced && (
+              <div className="hm-spot__meta">
+                <span>{(spot % groups.length) + 1} of {groups.length}</span>
+                <span className="hm-spot__bar">
+                  <span key={`bar-${spot}`} className={paused ? 'is-paused' : ''} style={{ animationDuration: `${SPOT_MS}ms` }} />
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="hm-legend">
+          <div><span style={{ background: activeCountryColor, borderRadius: 2 }} />{legend?.active ?? 'Partner countries'}</div>
+          <div><span style={{ background: homeCityColor }} />{legend?.home ?? 'IC-YEC headquarters'}</div>
+          <div><span style={{ background: partnerCityColor }} />{legend?.city ?? 'Partner cities'}</div>
+          {groups.length > 0 && <div><span style={{ background: PROJECT_PIN_COLOR }} />Project locations</div>}
+        </div>
       </div>
     </div>
   )
