@@ -1,6 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { PosterFallback } from '@/components/projects/PosterFallback'
 
 export interface GalleryProject {
   id: string | number
@@ -43,7 +44,7 @@ export function ProjectGallery({ projects }: { projects: GalleryProject[] }) {
                   {p.image
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={p.image} alt="" loading="lazy" />
-                    : <span className="gcard__initial" aria-hidden="true">{p.title.slice(0, 1)}</span>}
+                    : <PosterFallback title={p.title} />}
                   <span className={`gcard__status gcard__status--${p.status}`}>
                     {p.status === 'ongoing' && <span className="dot dot--pulse" />}
                     {STATUS_LABEL[p.status]}

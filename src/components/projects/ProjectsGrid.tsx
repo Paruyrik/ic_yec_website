@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Project } from '@/payload-types'
 import { deriveProjectStatus, type ProjectFilters } from '@/lib/projects'
 import { loadMoreProjects } from '@/app/(frontend)/projects/actions'
+import { PosterFallback } from './PosterFallback'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -14,12 +15,21 @@ function localStr(val: unknown): string {
   return (val as any)?.en ?? ''
 }
 
+/** "20–27 Oct 2026", "29 Sept – 4 Oct 2026" or "Dec 2025 – Jan 2026". */
 function dateRange(p: Project): string {
-  const fmt = (d: string) =>
-    new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })
-  if (p.startDate && p.endDate) return `${fmt(p.startDate as string)} – ${fmt(p.endDate as string)}`
-  if (p.startDate) return `From ${fmt(p.startDate as string)}`
-  return ''
+  if (!p.startDate) return ''
+  const a = new Date(p.startDate as string)
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-GB', o)
+  if (!p.endDate) return `From ${fmt(a, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  const b = new Date(p.endDate as string)
+  const sameYear = a.getFullYear() === b.getFullYear()
+  if (sameYear && a.getMonth() === b.getMonth()) {
+    return a.getDate() === b.getDate()
+      ? fmt(a, { day: 'numeric', month: 'short', year: 'numeric' })
+      : `${a.getDate()}–${fmt(b, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  }
+  if (sameYear) return `${fmt(a, { day: 'numeric', month: 'short' })} – ${fmt(b, { day: 'numeric', month: 'short', year: 'numeric' })}`
+  return `${fmt(a, { month: 'short', year: 'numeric' })} – ${fmt(b, { month: 'short', year: 'numeric' })}`
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -62,7 +72,7 @@ function ProjectCard({ p, index }: { p: any; index: number }) {
         className={`card__poster${coverUrl ? ' card__poster--image' : ' project-tile__blank'}`}
         style={coverUrl ? ({ '--poster': `url(${coverUrl})` } as React.CSSProperties) : undefined}
       >
-        {!coverUrl && <span className="project-tile__initial" aria-hidden="true">{title.slice(0, 1)}</span>}
+        {!coverUrl && <PosterFallback title={title} place={countries[0]} when={p.startDate ? new Date(p.startDate).getFullYear().toString() : undefined} />}
       </div>
 
       <div className="card__body">

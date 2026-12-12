@@ -1486,3 +1486,29 @@ a.ticker__link:hover .ticker__go .arrow { translate: 3px 0; }
   .voices__w > span, .voices__who, .howto__now, .howto__current { animation: none !important; }
   .howto__step, .howto__body, .howto__num, .howto__list::after { transition: none; }
 }
+
+/* ---------- Poster stand-in for projects without a cover ---------- */
+.poster-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
+  padding: 22px 22px 20px; overflow: hidden; color: #fff; text-align: left;
+  background: radial-gradient(90% 70% at 85% 90%, rgba(240,145,138,.42), transparent 62%), linear-gradient(160deg, var(--indigo) 0%, var(--night) 78%); }
+.poster-fallback__route { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.poster-fallback__route path { fill: none; stroke: rgba(240,145,138,.7); stroke-width: 1.4; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+.poster-fallback__route circle { fill: var(--coral); }
+.poster-fallback__route circle:last-of-type { fill: #fff; }
+.poster-fallback__meta { position: relative; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: rgba(255,255,255,.72); }
+.poster-fallback__title { position: relative; font-family: var(--font-display-stack); font-weight: 700; font-size: clamp(22px, 2.3vw, 30px);
+  line-height: 1.05; letter-spacing: -0.02em; text-wrap: balance; max-width: 92%; }
+.poster-fallback__brand { position: absolute; top: 18px; left: 22px; font-family: var(--font-display-stack); font-size: 12px; font-weight: 700; letter-spacing: .04em; color: rgba(255,255,255,.55); }
+.project-tile__blank, .gcard__poster--blank { position: relative; }
+
+/* ---------- Open calls: nothing open ---------- */
+.calls-empty { display: grid; grid-template-columns: minmax(0, 1.4fr) auto; align-items: end; gap: 28px 48px;
+  padding: 40px 44px; border-radius: var(--radius-xl); color: #fff; position: relative; overflow: hidden;
+  background: radial-gradient(70% 120% at 100% 0%, rgba(240,145,138,.38), transparent 60%), linear-gradient(150deg, var(--indigo), var(--night)); }
+.calls-empty h2 { margin: 0 0 12px; font-family: var(--font-display-stack); font-size: clamp(26px, 3vw, 36px); letter-spacing: -0.02em; color: #fff; }
+.calls-empty p { margin: 0; max-width: 56ch; font-size: 16px; line-height: 1.6; color: rgba(255,255,255,.78); }
+.calls-empty__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.calls-empty .btn-indigo { background: #fff; color: var(--night); }
+.calls-empty .btn-outline-primary { color: #fff; border-color: rgba(255,255,255,.45); }
+.calls-empty .btn-outline-primary:hover { background: rgba(255,255,255,.1); }
+@media (max-width: 760px) { .calls-empty { grid-template-columns: 1fr; padding: 30px 24px; } }

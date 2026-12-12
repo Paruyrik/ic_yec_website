@@ -18,6 +18,7 @@ import { CallRow } from '@/components/open-calls/CallRow'
 import { HomeMapClient as HomeMap } from '@/components/home/HomeMapClient'
 import { PostCard } from '@/components/posts/PostCard'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
+import { withLiveProjectCount } from '@/lib/stats'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -270,7 +271,7 @@ export default async function HomePage() {
         { icon: '🤝', label: 'Social Inclusion' },
         { icon: '🎓', label: 'Non-formal Education' },
       ]
-  const aboutStats: { value: string; label: string; icon?: string }[] = aboutCfg.stats?.length
+  const aboutStats: { value: string; label: string; icon?: string }[] = withLiveProjectCount(aboutCfg.stats?.length
     ? aboutCfg.stats
     : [
         { value: '2018', label: 'Year founded',      icon: '📅' },
@@ -279,7 +280,7 @@ export default async function HomePage() {
         { value: '15+',  label: 'Projects completed', icon: '📋' },
         { value: '6',    label: 'Focus themes',       icon: '🎯' },
         { value: '100%', label: 'Non-profit & free',  icon: '🎁' },
-      ]
+      ], mapProjects.length)
 
   const mapCfg             = s?.mapConfig ?? {}
   const mapActiveColor     = mapCfg.activeCountryColor || '#3D3785'
@@ -370,9 +371,17 @@ export default async function HomePage() {
           </div>
 
           {openCalls.length === 0 ? (
-            <div className="empty-panel" data-reveal>
-              <p>No calls are open right now. New ones are announced on Instagram first.</p>
-              <Link href="/news" className="btn btn-outline-primary">Read the latest news</Link>
+            <div className="calls-empty" data-reveal>
+              <div className="calls-empty__text">
+                <h2>Nothing open right now</h2>
+                <p>New calls open a few times a year and fill up fast. They are announced on Instagram and in our newsletter first.</p>
+              </div>
+              <div className="calls-empty__actions">
+                <a href="https://www.instagram.com/ic.yec/" target="_blank" rel="noopener noreferrer" className="btn btn-indigo">
+                  Follow on Instagram <ArrowIcon size={15} direction="up-right" />
+                </a>
+                <Link href="#newsletter" className="btn btn-outline-primary">Get the newsletter</Link>
+              </div>
             </div>
           ) : (
             <ul className="call-list">

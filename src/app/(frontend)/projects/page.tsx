@@ -8,6 +8,7 @@ import { ThemeImpactGrid } from '@/components/projects/ThemeImpactGrid'
 import { ProjectsFilterBar } from '@/components/projects/ProjectsFilterBar'
 import { ProjectsGrid } from '@/components/projects/ProjectsGrid'
 import { PageHero } from '@/components/ui/PageHero'
+import { withLiveProjectCount } from '@/lib/stats'
 
 export const metadata = {
   title: 'Projects - IC-YEC',
@@ -129,7 +130,7 @@ export default async function ProjectsPage({
   }
   const configuredCities   = (mapCfg.cities ?? []) as { city: string; country: string; lat: number; lng: number; isHome?: boolean }[]
 
-  const autoStats = stats.length ? stats : [
+  const autoStats = stats.length ? withLiveProjectCount(stats, allProjects.length) : [
     { icon: '📋', value: String(allProjects.length),       label: 'Projects' },
     { icon: '🌍', value: String(allCountries.length),      label: 'Countries reached' },
     { icon: '👥', value: String(allProjects.reduce((s, p: any) => s + (p.participants ?? 0), 0) || '-'), label: 'Participants' },

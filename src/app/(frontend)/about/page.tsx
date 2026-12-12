@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payloadClient'
 import { PageHero } from '@/components/ui/PageHero'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { withLiveProjectCount } from '@/lib/stats'
 
 export const metadata = {
   title: 'About - IC-YEC',
@@ -77,12 +78,14 @@ const DEFAULT_CTA_CARDS = [
 export default async function AboutPage() {
   const payload = await getPayloadClient()
 
-  const [teamResult, affiliationsResult, partnersResult, settingsResult] = await Promise.all([
+  const [teamResult, affiliationsResult, partnersResult, settingsResult, projectCountResult] = await Promise.all([
     payload.getCachedCollection<'team-members'>({ collection: 'team-members', limit: 20, sort: 'order', depth: 1 }).catch(() => ({ docs: [] as any[] })),
     payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { equals: 'official-representative' } }, limit: 10, depth: 1 }).catch(() => ({ docs: [] as any[] })),
     payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { in: ['partner', 'funder', 'network'] } }, limit: 20, depth: 1 }).catch(() => ({ docs: [] as any[] })),
     payload.getCachedGlobal({ slug: 'site-settings' as any }).catch(() => null),
+    payload.getCachedCollection<'projects'>({ collection: 'projects', limit: 0, depth: 0 }).catch(() => ({ totalDocs: 0 })),
   ])
+  const projectCount = (projectCountResult as { totalDocs?: number }).totalDocs ?? 0
 
   const team         = teamResult.docs
   const affiliations = affiliationsResult.docs
@@ -104,7 +107,7 @@ export default async function AboutPage() {
   const ctaHeading     = ap.ctaHeading   || 'Get involved with IC-YEC'
   const ctaBody        = ap.ctaBody      || 'Whether you\'re a young person looking to join a project, an organisation wanting to partner with us, or someone who believes in our work - there\'s a place for you here.'
   const timeline       = ap.timeline?.length       ? ap.timeline       : DEFAULT_TIMELINE
-  const pageStats      = ap.pageStats?.length      ? ap.pageStats      : DEFAULT_PAGE_STATS
+  const pageStats      = withLiveProjectCount(ap.pageStats?.length ? ap.pageStats : DEFAULT_PAGE_STATS, projectCount)
   const howWeWork      = ap.howWeWork?.length      ? ap.howWeWork      : DEFAULT_HOW_WE_WORK
   const focusAreas          = ap.focusAreas?.length ? ap.focusAreas : DEFAULT_FOCUS_AREAS
   const showPartnersSection = ap.showPartnersSection === true
@@ -128,11 +131,10 @@ export default async function AboutPage() {
   const partnersTitle      = ap.partnersTitle      || 'Our partners'
   const teamLabel          = ap.teamLabel          || 'The people'
   const teamTitle          = ap.teamTitle          || 'Meet our team'
-  const teamEmptyText      = ap.teamEmptyText      || 'Team profiles coming soon.'
   const ctaLabel           = ap.ctaLabel           || 'Join us'
 
   // Repeatable content
-  const heroStats       = ap.heroStats?.length       ? ap.heroStats       : DEFAULT_HERO_STATS
+  const heroStats       = withLiveProjectCount(ap.heroStats?.length ? ap.heroStats : DEFAULT_HERO_STATS, projectCount)
   const erasmusBenefits = ap.erasmusBenefits?.length ? ap.erasmusBenefits : DEFAULT_ERASMUS_BENEFITS
   const ctaCards        = ap.ctaCards?.length        ? ap.ctaCards        : DEFAULT_CTA_CARDS
 
@@ -363,7 +365,8 @@ export default async function AboutPage() {
         </section>
       )}
 
-      {/* Team */}
+      {/* Team - hidden until profiles are added in the admin */}
+      {team.length > 0 && (
       <section id="team" className="section section--tint" style={{ scrollMarginTop: 60 }}>
         <div className="container">
           <div className="section-header" data-reveal>
@@ -372,9 +375,7 @@ export default async function AboutPage() {
               <h2 className="section-header__title">{teamTitle}</h2>
             </div>
           </div>
-          {team.length === 0 ? (
-            <p style={{ color: 'var(--muted)' }}>{teamEmptyText}</p>
-          ) : (
+          {(
             <ul className="team-grid">
               {team.map((member: any, i: number) => {
                 const initials = member.name.split(' ').map((p: string) => p[0]).join('').slice(0, 2).toUpperCase()
@@ -403,6 +404,7 @@ export default async function AboutPage() {
           )}
         </div>
       </section>
+      )}
 
       {/* Get involved */}
       <section className="section section--white">
