@@ -4,13 +4,12 @@ import { Fragment, useState } from 'react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { renderField } from './fieldRegistry'
 import type { AnswerEntry, FormFieldBlock } from './types'
-import { INPUT_STYLE } from './renderers/shared'
+import { INPUT_STYLE, MAX_UPLOAD_MB } from './renderers/shared'
 
 type Props = {
   openCallId: string
   openCallTitle: string
   formFields: FormFieldBlock[]
-  spotsAvailable?: number
 }
 
 type FormValues = Record<string, any>
@@ -36,58 +35,97 @@ function Field({ label, required, error, children }: {
   )
 }
 
-export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsAvailable }: Props) {
+/** The server's own explanation, e.g. "Invalid MIME type" or "closed". */
+async function errorMessage(res: Response, fallback: string) {
+  try {
+    const body = await res.json()
+    const first = body?.errors?.[0]
+    const msg: string = first?.data?.errors?.[0]?.message ?? first?.message ?? fallback
+    return msg.replace(/\.+$/, '')
+  } catch {
+    return fallback
+  }
+}
+
+async function uploadDocument(file: File, alt: string): Promise<{ id: string | number; filename: string }> {
+  const fd = new FormData()
+  fd.append('file', file)
+  fd.append('alt', alt)
+  const res = await fetch('/api/documents', { method: 'POST', body: fd })
+  if (!res.ok) {
+    const why = res.status === 413 ? `the file is over ${MAX_UPLOAD_MB} MB` : await errorMessage(res, 'the upload failed')
+    throw new Error(`We couldn't upload ${file.name}: ${why}. Check the file and try again.`)
+  }
+  const doc = (await res.json()).doc
+  return { id: doc.id, filename: doc.filename ?? file.name }
+}
+
+export function RegistrationForm({ openCallId, openCallTitle, formFields }: Props) {
   const [cvFileName, setCvFileName] = useState<string | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const methods = useForm<FormValues>({ mode: 'onBlur' })
-  const { register, control, handleSubmit, formState: { errors, isSubmitting, isSubmitSuccessful }, reset, watch } = methods
+  const { register, control, handleSubmit, formState: { errors, isSubmitting }, reset, watch } = methods
   const applicantName = watch('applicantName', '')
 
   async function onSubmit(data: FormValues) {
-    const answers: AnswerEntry[] = formFields.map((block, i) => {
-      const raw = data[`dynamic_${i}`]
-      let value: string
-      if (typeof raw === 'object' && raw !== null && !(raw instanceof FileList)) {
-        value = Object.entries(raw).filter(([, v]) => v).map(([k]) => k).join(', ')
-      } else if (raw instanceof FileList) {
-        value = Array.from(raw).map((f) => f.name).join(', ')
-      } else {
-        value = String(raw ?? '')
+    setSubmitError(null)
+    try {
+      const answers: AnswerEntry[] = []
+      for (const [i, block] of formFields.entries()) {
+        const raw = data[`dynamic_${i}`]
+        let value: string
+        if (raw instanceof FileList) {
+          // Upload each attached file so admins can open it, not just its name.
+          const parts: string[] = []
+          for (const file of Array.from(raw)) {
+            const doc = await uploadDocument(file, `${'label' in block ? (block as any).label : 'File'} - ${data.applicantName}`)
+            parts.push(`${doc.filename}: ${window.location.origin}/admin/collections/documents/${doc.id}`)
+          }
+          value = parts.join('\n')
+        } else if (typeof raw === 'object' && raw !== null) {
+          value = Object.entries(raw).filter(([, v]) => v).map(([k]) => k).join(', ')
+        } else {
+          value = String(raw ?? '')
+        }
+        const label = 'label' in block ? (block as any).label : block.blockType
+        answers.push({ blockType: block.blockType, fieldLabel: label, value })
       }
-      const label = 'label' in block ? (block as any).label : block.blockType
-      return { blockType: block.blockType, fieldLabel: label, value }
-    })
 
-    const cvFile = data.cv?.[0] as File | undefined
-    let cvMediaId: string | undefined
-    if (cvFile) {
-      const fd = new FormData()
-      fd.append('file', cvFile)
-      fd.append('alt', `CV - ${data.applicantName}`)
-      const res = await fetch('/api/documents', { method: 'POST', body: fd })
-      if (res.ok) cvMediaId = (await res.json()).doc?.id
+      const cvFile = data.cv?.[0] as File | undefined
+      const cv = cvFile ? await uploadDocument(cvFile, `CV - ${data.applicantName}`) : undefined
+
+      const res = await fetch('/api/registrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          openCall: openCallId,
+          applicantName: data.applicantName,
+          email: data.email,
+          phone: data.phone,
+          country: data.country,
+          dateOfBirth: data.dateOfBirth,
+          motivationLetter: data.motivationLetter,
+          cv: cv?.id,
+          answers,
+          gdprConsent: data.gdprConsent,
+        }),
+      })
+      if (!res.ok) {
+        throw new Error(`Your application was not sent: ${await errorMessage(res, 'the server could not save it')}. Please try again.`)
+      }
+      setSubmitted(true)
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error && err.message !== 'Failed to fetch'
+          ? err.message
+          : 'Your application was not sent because the connection failed. Check your internet and try again.',
+      )
     }
-
-    await fetch('/api/registrations', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        openCall: openCallId,
-        applicantName: data.applicantName,
-        email: data.email,
-        phone: data.phone,
-        country: data.country,
-        dateOfBirth: data.dateOfBirth,
-        motivationLetter: data.motivationLetter,
-        cv: cvMediaId,
-        answers,
-        gdprConsent: data.gdprConsent,
-        status: 'pending',
-      }),
-    })
   }
 
   // ── Success state ──────────────────────────────────────────────────────────
-  if (isSubmitSuccessful) {
+  if (submitted) {
     return (
       <div style={{ textAlign: 'center', padding: '32px 16px' }}>
         <div style={{ fontSize: 40, marginBottom: 12 }}>🎉</div>
@@ -99,7 +137,7 @@ export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsA
           We&apos;ll review your application for <strong>{openCallTitle}</strong> and contact you within two weeks.
         </p>
         <button
-          onClick={() => { reset(); setCvFileName(null) }}
+          onClick={() => { reset(); setCvFileName(null); setSubmitted(false) }}
           style={{ padding: '9px 20px', background: 'var(--color-primary)', color: '#fff', border: 'none', borderRadius: 'var(--radius-md)', fontSize: 14, cursor: 'pointer' }}
         >
           Submit another
@@ -158,7 +196,7 @@ export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsA
               type="file"
               accept=".pdf,.doc,.docx"
               {...register('cv', {
-                validate: { size: (f: FileList | null) => !f?.[0] || f[0].size <= 5 * 1024 * 1024 || 'Max 5 MB' },
+                validate: { size: (f: FileList | null) => !f?.[0] || f[0].size <= MAX_UPLOAD_MB * 1024 * 1024 || `The file is over ${MAX_UPLOAD_MB} MB` },
                 onChange: (e) => setCvFileName(e.target.files?.[0]?.name ?? null),
               })}
             />
@@ -170,7 +208,7 @@ export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsA
                     Click to upload CV
                   </span>
                   <span style={{ fontSize: 11, color: 'var(--color-text-muted)', display: 'block', marginTop: 3 }}>
-                    PDF, DOC or DOCX - max 5 MB
+                    PDF, DOC or DOCX, up to {MAX_UPLOAD_MB} MB
                   </span>
                 </>
             }
@@ -209,8 +247,13 @@ export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsA
           )}
         </div>
 
-        {/* Submit + spots counter */}
+        {/* Submit */}
         <div>
+          {submitError && (
+            <p role="alert" style={{ background: '#fdecea', color: '#8a1c12', borderRadius: 'var(--radius-md)', padding: '12px 14px', fontSize: 13.5, lineHeight: 1.5, margin: '0 0 12px' }}>
+              {submitError}
+            </p>
+          )}
           <button
             type="submit"
             disabled={isSubmitting}
@@ -230,15 +273,6 @@ export function RegistrationForm({ openCallId, openCallTitle, formFields, spotsA
           >
             {isSubmitting ? 'Submitting…' : 'Submit Application'}
           </button>
-          {spotsAvailable != null && (
-            <p style={{ textAlign: 'center', fontSize: 12, color: 'var(--color-text-muted)', marginTop: 8 }}>
-              {spotsAvailable === 1
-                ? '⚠️ Only 1 spot left'
-                : spotsAvailable <= 5
-                ? `⚡ Only ${spotsAvailable} spots remaining`
-                : `${spotsAvailable} spots available`}
-            </p>
-          )}
         </div>
 
       </form>

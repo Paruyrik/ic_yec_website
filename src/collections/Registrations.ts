@@ -9,6 +9,44 @@ const FROM = () => process.env.EMAIL_FROM ?? 'IC-YEC <noreply@ic-yec.org>'
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const isAdmin = ({ req: { user } }: any) => Boolean(user)
 
+// Applicants are anonymous, and anonymous users can't read open calls or
+// documents. Payload's default relationship check looks the ID up with the
+// caller's access, so for applicants it always failed ("invalid
+// relationships") and no public application could be saved. These checks look
+// the IDs up with access overridden instead.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const relId = (v: any) => (v && typeof v === 'object' ? (v.value ?? v.id) : v)
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function validateOpenCall(value: any, { req, operation }: any) {
+  const id = relId(value)
+  if (id === undefined || id === null || id === '') return 'Choose an open call.'
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const call: any = await req.payload
+    .findByID({ collection: 'open-calls', id, depth: 0, overrideAccess: true, req })
+    .catch(() => null)
+  if (!call) return 'This open call does not exist.'
+  // Admins can still file or move applications by hand after a call closes.
+  if (operation === 'create' && !req.user) {
+    const endOfDeadline = new Date(call.deadline)
+    endOfDeadline.setUTCHours(23, 59, 59, 999)
+    if (call.status !== 'open' || endOfDeadline.getTime() < Date.now()) {
+      return 'Applications for this call are closed.'
+    }
+  }
+  return true
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function validateDocument(value: any, { req }: any) {
+  const id = relId(value)
+  if (id === undefined || id === null || id === '') return true
+  const doc = await req.payload
+    .findByID({ collection: 'documents', id, depth: 0, overrideAccess: true, req })
+    .catch(() => null)
+  return doc ? true : 'The uploaded CV could not be found. Upload it again.'
+}
+
 export const Registrations: CollectionConfig = {
   slug: 'registrations',
   admin: {
@@ -23,14 +61,14 @@ export const Registrations: CollectionConfig = {
   },
   fields: [
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    { name: 'openCall', type: 'relationship', relationTo: 'open-calls' as any, required: true },
+    { name: 'openCall', type: 'relationship', relationTo: 'open-calls' as any, required: true, validate: validateOpenCall },
     { name: 'applicantName', type: 'text', required: true },
     { name: 'email', type: 'email', required: true },
     { name: 'phone', type: 'text' },
     { name: 'country', type: 'text', required: true },
     { name: 'dateOfBirth', type: 'date', required: true },
     { name: 'motivationLetter', type: 'textarea' },
-    { name: 'cv', type: 'upload', relationTo: 'documents' as any },
+    { name: 'cv', type: 'upload', relationTo: 'documents' as any, validate: validateDocument },
     {
       name: 'answers',
       type: 'array',

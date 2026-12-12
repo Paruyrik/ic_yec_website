@@ -33,3 +33,7 @@ export const INPUT_STYLE: React.CSSProperties = {
   fontSize: 15,
   boxSizing: 'border-box',
 }
+
+// Vercel refuses request bodies over 4.5 MB, so a bigger file never reaches
+// the server. Keep every upload safely under that.
+export const MAX_UPLOAD_MB = 4
