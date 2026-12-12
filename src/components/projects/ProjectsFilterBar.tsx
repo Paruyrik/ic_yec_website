@@ -4,20 +4,20 @@ import { useRouter, useSearchParams, usePathname } from 'next/navigation'
 import { useTransition, useState, useEffect, useRef } from 'react'
 
 const STATUSES = [
-  { label: 'Ongoing',   value: 'ongoing' },
+  { label: 'Happening now', value: 'ongoing' },
   { label: 'Completed', value: 'completed' },
   { label: 'Upcoming',  value: 'upcoming' },
 ]
 
 const ROLES = [
   { label: 'Coordinated by IC-YEC', value: 'coordinator' },
-  { label: 'Partnership project',   value: 'partner' },
+  { label: 'Partner project',       value: 'partner' },
 ]
 
 const THEMES = [
   { label: 'Art',                    value: 'art' },
   { label: 'Sport',                  value: 'sport' },
-  { label: 'Emotional Intelligence', value: 'emotional-intelligence' },
+  { label: 'Emotional intelligence', value: 'emotional-intelligence' },
   { label: 'Training',               value: 'training' },
   { label: 'Inclusion',              value: 'inclusion' },
   { label: 'Digital',                value: 'digital' },
@@ -59,100 +59,61 @@ export function ProjectsFilterBar({ total, currentStatus, currentTheme, currentR
     debounce.current = setTimeout(() => push({ q: value }), 380)
   }
 
-  const selectStyle: React.CSSProperties = {
-    padding: '8px 12px', border: '1px solid var(--color-border)',
-    borderRadius: 8, fontSize: 14, background: 'white',
-    color: 'var(--color-text)', cursor: 'pointer', outline: 'none',
-  }
+  const hasAny = Boolean(currentStatus || currentTheme || currentRole || currentQ || currentCountry)
 
   return (
-    <div style={{
-      display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center',
-      opacity: isPending ? 0.55 : 1, transition: 'opacity 0.15s',
-    }}>
-      {/* Search */}
-      <div style={{ position: 'relative' }}>
-        <span style={{
-          position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)',
-          fontSize: 13, pointerEvents: 'none', color: 'var(--color-text-muted)',
-        }}>🔍</span>
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => handleSearch(e.target.value)}
-          placeholder="Search projects…"
-          style={{
-            paddingLeft: 32, paddingRight: 12,
-            paddingTop: 8, paddingBottom: 8,
-            border: '1px solid var(--color-border)', borderRadius: 8,
-            fontSize: 14, background: 'white',
-            color: 'var(--color-text)', width: 210, outline: 'none',
-          }}
-        />
+    <div className={`filters${isPending ? ' is-pending' : ''}`} aria-busy={isPending}>
+      <div className="filters__row">
+        <label className="search-field">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
+            <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          </svg>
+          <span className="sr-only">Search projects</span>
+          <input type="search" value={q} onChange={(e) => handleSearch(e.target.value)} placeholder="Search projects" />
+        </label>
+
+        <select className="select" value={currentTheme} onChange={(e) => push({ theme: e.target.value })} aria-label="Filter by theme">
+          <option value="">All themes</option>
+          {THEMES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </select>
+
+        <select className="select" value={currentRole} onChange={(e) => push({ role: e.target.value })} aria-label="Filter by role">
+          <option value="">Any role</option>
+          {ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
       </div>
 
-      {/* Status */}
-      <select
-        value={currentStatus}
-        onChange={(e) => push({ status: e.target.value })}
-        style={selectStyle}
-        aria-label="Filter by status"
-      >
-        <option value="">All statuses</option>
-        {STATUSES.map((s) => (
-          <option key={s.value} value={s.value}>{s.label}</option>
-        ))}
-      </select>
+      <div className="filters__row">
+        <div className="chips chips--scroll" role="group" aria-label="Filter by status">
+          {[{ label: 'All', value: '' }, ...STATUSES].map((s) => (
+            <button
+              key={s.value || 'all'}
+              type="button"
+              className={`filter-chip${currentStatus === s.value ? ' filter-chip--active' : ''}`}
+              aria-pressed={currentStatus === s.value}
+              onClick={() => push({ status: s.value })}
+            >
+              {s.label}
+            </button>
+          ))}
+          {currentCountry && (
+            <button type="button" className="filter-chip filter-chip--active" onClick={() => push({ country: '' })} aria-label={`Remove country filter: ${currentCountry}`}>
+              {currentCountry}
+              <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style={{ marginLeft: 8 }}><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            </button>
+          )}
+        </div>
 
-      {/* Role */}
-      <select
-        value={currentRole}
-        onChange={(e) => push({ role: e.target.value })}
-        style={selectStyle}
-        aria-label="Filter by role"
-      >
-        <option value="">All roles</option>
-        {ROLES.map((r) => (
-          <option key={r.value} value={r.value}>{r.label}</option>
-        ))}
-      </select>
-
-      {/* Theme */}
-      <select
-        value={currentTheme}
-        onChange={(e) => push({ theme: e.target.value })}
-        style={selectStyle}
-        aria-label="Filter by theme"
-      >
-        <option value="">All themes</option>
-        {THEMES.map((t) => (
-          <option key={t.value} value={t.value}>{t.label}</option>
-        ))}
-      </select>
-
-      {/* Active country filter (set by clicking the map) */}
-      {currentCountry && (
-        <button
-          onClick={() => push({ country: '' })}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 6,
-            padding: '8px 12px', borderRadius: 8, fontSize: 14, cursor: 'pointer',
-            background: 'var(--color-tint)', color: 'var(--color-primary)',
-            border: '1px solid var(--color-primary)', fontWeight: 500,
-          }}
-          aria-label={`Clear country filter ${currentCountry}`}
-        >
-          📍 {currentCountry} <span style={{ fontSize: 15, lineHeight: 1 }}>×</span>
-        </button>
-      )}
-
-      {/* Count */}
-      <span style={{
-        marginLeft: 'auto', fontSize: 13,
-        color: 'var(--color-text-muted)', whiteSpace: 'nowrap',
-      }}>
-        {total} project{total !== 1 ? 's' : ''}
-      </span>
+        <div className="filters__summary">
+          <span aria-live="polite">{total} project{total !== 1 ? 's' : ''}</span>
+          {hasAny && (
+            <button type="button" className="link-button" onClick={() => { setQ(''); push({ status: '', theme: '', role: '', q: '', country: '' }) }}>
+              Clear all
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

@@ -2,6 +2,8 @@ import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payloadClient'
 import { getLocale, localStr } from '@/lib/locale'
 import ContactForm from './ContactForm'
+import { PageHero } from '@/components/ui/PageHero'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
 
 const SOCIAL_ORDER: { key: string; label: string }[] = [
   { key: 'instagram', label: 'Instagram' },
@@ -33,72 +35,58 @@ export default async function ContactPage() {
     .map(({ key, label }) => ({ label, url: social[key] as string | undefined }))
     .filter((s): s is { label: string; url: string } => Boolean(s.url))
 
-  const hasDetails = Boolean(email || phone || address || socialLinks.length)
-
   return (
     <>
-      <div style={{ background: 'var(--color-primary)', padding: '56px 0 44px' }}>
-        <div className="container">
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 8 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link> / Contact
-          </p>
-          <h1 style={{ color: 'white', fontSize: 36 }}>Get in Touch</h1>
-        </div>
-      </div>
+      <PageHero
+        crumbs={[{ label: 'Contact' }]}
+        title="Get in touch"
+        lede="Questions about a project, a partnership, or your application? Send us a message and we will reply within a few working days."
+        narrow
+      />
 
-      <section className="section section--white">
+      <section className="section section--paper">
         <div className="container contact-grid">
           {/* Contact details */}
-          {hasDetails && (
-            <aside style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+          {(
+            <aside className="contact-details" data-reveal>
               {email && (
-                <div>
-                  <h3 style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 6 }}>Email</h3>
-                  <a href={`mailto:${email}`} style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'none' }}>
-                    {email}
-                  </a>
-                </div>
+                <a className="contact-item" href={`mailto:${email}`}>
+                  <span className="contact-item__label">Email</span>
+                  <span className="contact-item__value">{email}</span>
+                </a>
               )}
-
               {phone && (
-                <div>
-                  <h3 style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 6 }}>Phone</h3>
-                  <a href={`tel:${phone.replace(/\s+/g, '')}`} style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'none' }}>
-                    {phone}
-                  </a>
-                </div>
+                <a className="contact-item" href={`tel:${phone.replace(/\s+/g, '')}`}>
+                  <span className="contact-item__label">Phone</span>
+                  <span className="contact-item__value">{phone}</span>
+                </a>
               )}
-
               {address && (
-                <div>
-                  <h3 style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 6 }}>Address</h3>
-                  <p style={{ whiteSpace: 'pre-line', lineHeight: 1.6 }}>{address}</p>
+                <div className="contact-item">
+                  <span className="contact-item__label">Office</span>
+                  <span className="contact-item__value" style={{ whiteSpace: 'pre-line' }}>{address}</span>
                 </div>
               )}
-
               {socialLinks.length > 0 && (
-                <div>
-                  <h3 style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 8 }}>Follow us</h3>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                <div className="contact-item">
+                  <span className="contact-item__label">Follow us</span>
+                  <div className="chips" style={{ marginTop: 8 }}>
                     {socialLinks.map((s) => (
-                      <a
-                        key={s.label}
-                        href={s.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ color: 'var(--color-primary)', fontWeight: 500, textDecoration: 'none' }}
-                      >
-                        {s.label}
-                      </a>
+                      <a key={s.label} href={s.url} target="_blank" rel="noopener noreferrer" className="badge badge--purple">{s.label}</a>
                     ))}
                   </div>
                 </div>
               )}
+              <div className="contact-item contact-item--quiet">
+                <span className="contact-item__label">Applied for a project?</span>
+                <Link href="/track" className="card__link">Track your application <ArrowIcon size={14} /></Link>
+              </div>
             </aside>
           )}
 
           {/* Message form */}
-          <div style={{ maxWidth: 680 }}>
+          <div className="panel" data-reveal data-reveal-delay="1">
+            <h2 className="panel__title">Send a message</h2>
             <ContactForm />
           </div>
         </div>

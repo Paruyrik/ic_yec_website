@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getPayloadClient } from '@/lib/payloadClient'
+import { PageHero } from '@/components/ui/PageHero'
 
 function fmt(d: string) {
   return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -26,33 +27,13 @@ export default async function NewsletterDetailPage({ params }: { params: Promise
 
   return (
     <>
-      {/* Hero */}
-      <div style={{ background: 'var(--color-primary)', padding: '52px 0 40px' }}>
-        <div className="container">
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 12 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link>
-            {' / '}
-            <Link href="/#newsletter" style={{ color: 'inherit' }}>Newsletter</Link>
-            {' / '}{nl.issueName ?? fmt(nl.publishedDate)}
-          </p>
-          {nl.issueName && (
-            <span style={{
-              display: 'inline-block', padding: '4px 12px', borderRadius: 100,
-              background: 'rgba(255,255,255,0.12)', color: 'rgba(255,255,255,0.85)',
-              fontSize: 12, fontWeight: 600, marginBottom: 14,
-              textTransform: 'uppercase', letterSpacing: '0.06em',
-            }}>
-              {nl.issueName}
-            </span>
-          )}
-          <h1 style={{ color: 'white', fontSize: 34, fontWeight: 500, maxWidth: 760, lineHeight: 1.2 }}>
-            {nl.title}
-          </h1>
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 14, marginTop: 12 }}>
-            {fmt(nl.publishedDate)}
-          </p>
-        </div>
-      </div>
+      <PageHero
+        crumbs={[{ label: 'Newsletter', href: '/#newsletter' }, { label: nl.issueName ?? fmt(nl.publishedDate) }]}
+        meta={nl.issueName ? <span className="pill-dark">{nl.issueName}</span> : undefined}
+        title={nl.title}
+        lede={fmt(nl.publishedDate)}
+        narrow
+      />
 
       {/* Body */}
       <section className="section section--white">

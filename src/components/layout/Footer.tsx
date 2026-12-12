@@ -2,6 +2,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payloadClient'
 import { getLocale, localStr } from '@/lib/locale'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
 
 type FooterLink = { label: string; url: string; external?: boolean }
 type FooterColumn = { heading: string; links: FooterLink[] }
@@ -13,6 +14,7 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
     links: [
       { label: 'About IC-YEC', url: '/about' },
       { label: 'Our Projects', url: '/projects' },
+      { label: 'News', url: '/news' },
       { label: 'Team', url: '/about#team' },
     ],
   },
@@ -76,53 +78,45 @@ export async function Footer() {
     .map(({ key, label }) => ({ label, url: social[key] as string | undefined }))
     .filter((s): s is { label: string; url: string } => Boolean(s.url))
 
-  return (
-    <footer style={{ background: 'var(--color-dark)', color: 'rgba(255,255,255,0.75)', paddingTop: 60, paddingBottom: 32 }}>
-      <div className="container">
-        {/* Top row */}
-        <div className="footer-grid">
-          {/* Brand column */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Image
-                src="/white-logo.png"
-                alt="IC-YEC"
-                width={40}
-                height={40}
-                style={{ width: 40, height: 40, objectFit: 'contain' }}
-              />
-              <span style={{ color: 'white', fontWeight: 500, fontSize: 16 }}>IC-YEC</span>
-            </div>
-            <p style={{ fontSize: 13, lineHeight: 1.65, maxWidth: 260 }}>{tagline}</p>
+  const instagram = socialLinks.find((l) => l.label === 'Instagram')
 
-            {email && (
-              <a href={`mailto:${email}`} className="footer-link" style={{ fontSize: 13 }}>
-                ✉ {email}
+  return (
+    <footer className="site-footer">
+      <div className="container">
+        <div className="footer-cta" data-reveal>
+          <h2 className="footer-cta__title">Your next summer could be somewhere new.</h2>
+          <div className="footer-cta__actions">
+            <Link href="/open-calls" className="btn btn-primary">See open calls <ArrowIcon /></Link>
+            {instagram && (
+              <a href={instagram.url} target="_blank" rel="noopener noreferrer" className="btn btn-outline-white">
+                Follow on Instagram <ArrowIcon direction="up-right" />
               </a>
             )}
+          </div>
+        </div>
 
+        <div className="footer-grid">
+          <div className="footer-brand">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <Image src="/white-logo.png" alt="" width={40} height={40} style={{ width: 40, height: 40, objectFit: 'contain' }} />
+              <span className="footer-brand__name">IC-YEC</span>
+            </div>
+            <p className="footer-brand__tagline">{tagline}</p>
+            {email && <a href={`mailto:${email}`} className="footer-link footer-brand__email">{email}</a>}
             {socialLinks.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
+              <ul className="footer-social" aria-label="Social media">
                 {socialLinks.map((s) => (
-                  <a
-                    key={s.label}
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="footer-link"
-                    style={{ fontSize: 13 }}
-                  >
-                    {s.label}
-                  </a>
+                  <li key={s.label}>
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="footer-social__link">{s.label}</a>
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
 
-          {/* Link columns */}
           {columns.map((column) => (
-            <div key={column.heading} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <span style={{ color: 'white', fontWeight: 500, fontSize: 13, marginBottom: 2 }}>{column.heading}</span>
+            <nav key={column.heading} className="footer-col" aria-label={column.heading}>
+              <span className="footer-col__heading">{column.heading}</span>
               {column.links.map((link) => (
                 <Link
                   key={`${link.label}-${link.url}`}
@@ -133,22 +127,15 @@ export async function Footer() {
                   {link.label}
                 </Link>
               ))}
-            </div>
+            </nav>
           ))}
         </div>
 
-        <div style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
-            © {new Date().getFullYear()} IC-YEC. All rights reserved.
-          </span>
-          <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.4)' }}>
+        <div className="footer-bottom">
+          <span>© {new Date().getFullYear()} IC-YEC, Yerevan</span>
+          <span>
             Official representative of{' '}
-            <a
-              href="https://masterpeace.org"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'rgba(255,255,255,0.65)', textDecoration: 'none', fontWeight: 500 }}
-            >
+            <a href="https://masterpeace.org" target="_blank" rel="noopener noreferrer" className="footer-link" style={{ fontWeight: 600 }}>
               Masterpeace
             </a>
           </span>

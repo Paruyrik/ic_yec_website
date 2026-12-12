@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
+import { PageHero } from '@/components/ui/PageHero'
 
 type Application = {
   id: string
@@ -48,44 +49,28 @@ export default function TrackPage() {
 
   return (
     <>
-      {/* Hero */}
-      <div style={{ background: 'var(--color-primary)', padding: '56px 0 44px' }}>
-        <div className="container">
-          <p style={{ color: 'rgba(255,255,255,0.6)', fontSize: 13, marginBottom: 8 }}>
-            <Link href="/" style={{ color: 'inherit' }}>Home</Link> / Track Application
-          </p>
-          <h1 style={{ color: 'white', fontSize: 36 }}>Track Your Application</h1>
-          <p style={{ color: 'rgba(255,255,255,0.72)', fontSize: 16, marginTop: 10, maxWidth: 520 }}>
-            Enter the email address you used when applying to see the status of your applications.
-          </p>
-        </div>
-      </div>
+      <PageHero
+        crumbs={[{ label: 'Track application' }]}
+        title="Track your application"
+        lede="Enter the email address you applied with to see where each of your applications stands."
+        narrow
+      />
 
-      <section className="section section--tint" style={{ paddingTop: 56 }}>
+      <section className="section section--paper" style={{ paddingTop: 56 }}>
         <div className="container" style={{ maxWidth: 640 }}>
 
           {/* Search form */}
-          <div style={{
-            background: 'white', borderRadius: 14, padding: '32px',
-            boxShadow: 'var(--shadow-card)', marginBottom: 32,
-          }}>
+          <div className="panel" style={{ marginBottom: 32 }}>
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ fontSize: 14, fontWeight: 500 }}>Email address</span>
+                <span style={{ fontSize: 15, fontWeight: 600 }}>Email address</span>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   required
-                  style={{
-                    padding: '11px 14px', borderRadius: 8,
-                    border: '1.5px solid var(--color-border)',
-                    fontSize: 15, outline: 'none',
-                    transition: 'border-color 0.15s',
-                  }}
-                  onFocus={(e)  => (e.target.style.borderColor = 'var(--color-primary)')}
-                  onBlur={(e)   => (e.target.style.borderColor = 'var(--color-border)')}
+                  className="input"
                 />
               </label>
 
@@ -98,15 +83,10 @@ export default function TrackPage() {
               <button
                 type="submit"
                 disabled={loading}
-                style={{
-                  padding: '12px', borderRadius: 8, border: 'none',
-                  background: 'var(--color-primary)', color: 'white',
-                  fontSize: 15, fontWeight: 500,
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                  opacity: loading ? 0.7 : 1,
-                }}
+                className="btn btn-indigo"
+                style={{ width: '100%', opacity: loading ? 0.7 : 1 }}
               >
-                {loading ? 'Searching…' : 'Check Status'}
+                {loading ? 'Checking…' : 'Check status'}
               </button>
             </form>
           </div>
@@ -131,7 +111,7 @@ export default function TrackPage() {
                     color: 'white', borderRadius: 8, fontSize: 14, fontWeight: 500, textDecoration: 'none',
                   }}
                 >
-                  Browse open calls →
+                  Browse open calls
                 </Link>
               </div>
             ) : (

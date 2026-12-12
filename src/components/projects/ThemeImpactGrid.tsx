@@ -26,58 +26,38 @@ export function ThemeImpactGrid({ themes }: Props) {
   if (themes.length === 0) return null
 
   return (
-    <section className="section section--tint">
+    <section className="section section--white">
       <div className="container">
-        <div style={{ textAlign: 'center', marginBottom: 40 }}>
-          <div className="section-header__label" style={{ justifyContent: 'center', display: 'flex' }}>By theme</div>
-          <h2 style={{ fontSize: 26, fontWeight: 500, marginTop: 8 }}>Impact by Focus Area</h2>
+        <div className="section-header" data-reveal>
+          <div>
+            <h2 className="section-header__title">Impact by theme</h2>
+            <p className="section-header__lede">How our work adds up across the areas we focus on.</p>
+          </div>
         </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
-          gap: 16,
-        }}>
-          {themes.map((t) => {
+        <ul className="theme-grid">
+          {themes.map((t, i) => {
             const defaults = THEME_DEFAULTS[t.theme] ?? { label: t.theme, icon: '⭐', color: 'var(--color-primary)' }
-            const icon = t.icon ?? defaults.icon
-            const label = defaults.label
-
+            const rows = [
+              t.projectCount && { label: 'projects', value: t.projectCount },
+              t.participantCount && { label: 'participants', value: t.participantCount },
+              t.countriesCount && { label: 'countries', value: t.countriesCount },
+            ].filter(Boolean) as { label: string; value: string }[]
             return (
-              <div key={t.theme} style={{
-                background: 'white',
-                borderRadius: 14,
-                padding: '24px 20px',
-                borderTop: `3px solid ${defaults.color}`,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
-              }}>
-                <div style={{ fontSize: 32, marginBottom: 12 }}>{icon}</div>
-                <h3 style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)', marginBottom: 16 }}>{label}</h3>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {t.projectCount && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Projects</span>
-                      <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: defaults.color }}>{t.projectCount}</span>
-                    </div>
-                  )}
-                  {t.participantCount && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Participants</span>
-                      <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: defaults.color }}>{t.participantCount}</span>
-                    </div>
-                  )}
-                  {t.countriesCount && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Countries</span>
-                      <span style={{ marginLeft: 'auto', fontSize: 13, fontWeight: 600, color: defaults.color }}>{t.countriesCount}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
+              <li key={t.theme} className="theme-card" data-reveal data-reveal-delay={i % 4}>
+                <span className="theme-card__icon" aria-hidden="true">{t.icon ?? defaults.icon}</span>
+                <h3 className="theme-card__title">{defaults.label}</h3>
+                {rows.length > 0 && (
+                  <dl className="theme-card__stats">
+                    {rows.map((r) => (
+                      <div key={r.label}><dt>{r.label}</dt><dd data-count>{r.value}</dd></div>
+                    ))}
+                  </dl>
+                )}
+              </li>
             )
           })}
-        </div>
+        </ul>
       </div>
     </section>
   )
