@@ -22,6 +22,10 @@ export const Documents: CollectionConfig = {
       'application/pdf',
       'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      // Scans and photos, e.g. a passport page asked for by a custom form field
+      'image/jpeg',
+      'image/png',
+      'image/webp',
     ],
   },
 }

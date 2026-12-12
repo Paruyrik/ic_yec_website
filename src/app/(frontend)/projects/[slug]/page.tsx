@@ -6,9 +6,25 @@ import { RichText } from '@payloadcms/richtext-lexical/react'
 import { GalleryGrid } from '@/components/projects/GalleryGrid'
 import { PageHero } from '@/components/ui/PageHero'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { PosterFallback } from '@/components/projects/PosterFallback'
 
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
   return new Date(d).toLocaleDateString('en-GB', opts ?? { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+/**
+ * The hero only needs the gist. Long summaries repeat in "About the project"
+ * below, so keep the first sentence or two (about 200 characters).
+ */
+function heroLede(text: string, max = 200) {
+  if (text.length <= max) return text
+  const sentences = text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [text]
+  let out = ''
+  for (const s of sentences) {
+    if (out && (out + s).length > max) break
+    out += s
+  }
+  return out.trim() || `${text.slice(0, max).replace(/\s+\S*$/, '')}…`
 }
 
 const STATUS_LABEL: Record<string, string> = { ongoing: 'Happening now', completed: 'Completed', upcoming: 'Upcoming' }
@@ -94,7 +110,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </>
         }
         title={title}
-        lede={summary || undefined}
+        lede={summary ? heroLede(summary) : undefined}
         aside={coverUrl ? (
           <div className="detail-poster" style={{ '--poster': `url(${coverUrl})` } as React.CSSProperties}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -208,7 +224,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
                 return (
                   <Link key={o.id} href={`/projects/${o.slug}`} className="card project-tile" data-reveal data-reveal-delay={i}>
                     <div className={`card__poster${oc ? ' card__poster--image' : ' project-tile__blank'}`} style={oc ? ({ '--poster': `url(${oc})` } as React.CSSProperties) : undefined}>
-                      {!oc && <span className="project-tile__initial" aria-hidden="true">{String(o.title).slice(0, 1)}</span>}
+                      {!oc && <PosterFallback title={String(o.title)} place={o.countries?.[0]?.country} when={o.startDate ? new Date(o.startDate).getFullYear().toString() : undefined} />}
                     </div>
                     <div className="card__body">
                       <h3 className="card__title">{o.title}</h3>

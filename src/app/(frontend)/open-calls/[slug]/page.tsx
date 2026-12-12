@@ -151,7 +151,6 @@ export default async function OpenCallDetailPage({ params }: { params: Promise<{
                   openCallId={String(call.id)}
                   openCallTitle={title}
                   formFields={(call.formFields ?? []) as FormFieldBlock[]}
-                  spotsAvailable={spots ?? undefined}
                 />
               </div>
             </aside>

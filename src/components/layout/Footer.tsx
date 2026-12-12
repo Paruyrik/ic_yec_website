@@ -15,7 +15,7 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
       { label: 'About IC-YEC', url: '/about' },
       { label: 'Our Projects', url: '/projects' },
       { label: 'News', url: '/news' },
-      { label: 'Team', url: '/about#team' },
+      { label: 'Partner with us', url: '/partners' },
     ],
   },
   {
@@ -29,7 +29,11 @@ const DEFAULT_COLUMNS: FooterColumn[] = [
   },
   {
     heading: 'Connect',
-    links: [{ label: 'Contact Us', url: '/contact' }],
+    links: [
+      { label: 'Contact Us', url: '/contact' },
+      { label: 'Track my application', url: '/track' },
+      { label: 'FAQ', url: '/faq' },
+    ],
   },
 ]
 

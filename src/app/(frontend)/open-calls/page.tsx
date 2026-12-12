@@ -3,6 +3,10 @@ import type { OpenCall } from '@/payload-types'
 import { getPayloadClient } from '@/lib/payloadClient'
 import { PageHero } from '@/components/ui/PageHero'
 import { CallRow, CALL_TYPE_LABELS, daysUntil } from '@/components/open-calls/CallRow'
+import { PostCard } from '@/components/posts/PostCard'
+import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { findPosts, toPostCard } from '@/lib/postsQuery'
+import { getLocale } from '@/lib/locale'
 
 export const metadata = {
   title: 'Open calls - IC-YEC',
@@ -12,14 +16,18 @@ export const metadata = {
 export default async function OpenCallsPage({ searchParams }: { searchParams: Promise<{ type?: string }> }) {
   const { type } = await searchParams
   const payload = await getPayloadClient()
-  const [{ docs: calls }, settings] = await Promise.all([
+  const locale = await getLocale()
+  const [{ docs: calls }, settings, postsResult] = await Promise.all([
     payload.getCachedCollection<'open-calls'>({
       collection: 'open-calls',
       limit: 50,
       sort: 'deadline',
     }).catch(() => ({ docs: [] as OpenCall[] })),
     payload.getCachedGlobal({ slug: 'site-settings' as any }).catch(() => null),
+    // Shown when nothing is open, so the page still has something to read.
+    findPosts({ locale, limit: 3 }),
   ])
+  const latestPosts = postsResult.docs.map((p) => toPostCard(p, locale))
   const urgentDays: number = (settings as any)?.badgeSettings?.urgentDaysThreshold ?? 7
 
   const isOpen = (c: OpenCall) => c.status === 'open' && daysUntil(c.deadline as string) >= 0
@@ -41,7 +49,7 @@ export default async function OpenCallsPage({ searchParams }: { searchParams: Pr
         crumbs={[{ label: 'Open calls' }]}
         title="Open calls"
         lede="Youth exchanges, training courses and volunteering you can apply to right now. Pick one, check you're eligible, and apply on its page."
-        aside={
+        aside={allOpen.length === 0 ? undefined : (
           <dl className="hero-stats">
             <div><dt>open now</dt><dd>{allOpen.length}</dd></div>
             {allOpen[0] && (
@@ -51,7 +59,7 @@ export default async function OpenCallsPage({ searchParams }: { searchParams: Pr
               </div>
             )}
           </dl>
-        }
+        )}
       />
 
       <section className="section section--paper" style={{ paddingTop: 56 }}>
@@ -70,16 +78,28 @@ export default async function OpenCallsPage({ searchParams }: { searchParams: Pr
           )}
 
           {open.length === 0 ? (
-            <div className="empty-panel">
-              <p>
-                {activeType
-                  ? `No ${CALL_TYPE_LABELS[activeType].toLowerCase()} calls are open right now.`
-                  : 'No calls are open right now. New ones are announced on Instagram and in our newsletter first.'}
-              </p>
-              {activeType
-                ? <Link href="/open-calls" className="btn btn-outline-primary">Show all open calls</Link>
-                : <Link href="/#newsletter" className="btn btn-outline-primary">Get the newsletter</Link>}
-            </div>
+            activeType ? (
+              <div className="empty-panel">
+                <p>{`No ${CALL_TYPE_LABELS[activeType].toLowerCase()} calls are open right now.`}</p>
+                <Link href="/open-calls" className="btn btn-outline-primary">Show all open calls</Link>
+              </div>
+            ) : (
+              <div className="calls-empty" data-reveal>
+                <div className="calls-empty__text">
+                  <h2>Nothing open right now</h2>
+                  <p>
+                    New youth exchanges and training courses open a few times a year, and most fill up within
+                    days. Calls are announced on Instagram and in our newsletter before anywhere else.
+                  </p>
+                </div>
+                <div className="calls-empty__actions">
+                  <a href="https://www.instagram.com/ic.yec/" target="_blank" rel="noopener noreferrer" className="btn btn-indigo">
+                    Follow on Instagram <ArrowIcon size={15} direction="up-right" />
+                  </a>
+                  <Link href="/#newsletter" className="btn btn-outline-primary">Get the newsletter</Link>
+                </div>
+              </div>
+            )
           ) : (
             <ul className="call-list">
               {open.map((c, i) => <CallRow key={c.id} call={c} urgentDays={urgentDays} delay={i} />)}
@@ -92,6 +112,20 @@ export default async function OpenCallsPage({ searchParams }: { searchParams: Pr
               <ul className="call-list">
                 {closed.map((c, i) => <CallRow key={c.id} call={c} muted delay={i} />)}
               </ul>
+            </div>
+          )}
+
+          {allOpen.length === 0 && latestPosts.length > 0 && (
+            <div style={{ marginTop: 88 }}>
+              <div className="section-header" data-reveal>
+                <div>
+                  <h2 className="section-subtitle" style={{ margin: 0 }}>What past participants got up to</h2>
+                </div>
+                <Link href="/news" className="section-header__link">All news <ArrowIcon size={14} /></Link>
+              </div>
+              <div className="grid-3">
+                {latestPosts.map((p, i) => <div key={p.id} data-reveal data-reveal-delay={i}><PostCard post={p} /></div>)}
+              </div>
             </div>
           )}
 
