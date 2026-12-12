@@ -7,9 +7,19 @@ declare module 'react-simple-maps' {
   export function ComposableMap(props: {
     projection?: string
     projectionConfig?: ProjectionConfig
+    width?: number
+    height?: number
     style?: CSSProperties
     children?: ReactNode
   }): JSX.Element
+
+  /** Inside a ComposableMap: the d3 projection and the SVG size. */
+  export function useMapContext(): {
+    width: number
+    height: number
+    projection: (coords: [number, number]) => [number, number] | null
+    path: any
+  }
 
   export function ZoomableGroup(props: { center?: [number, number]; zoom?: number; children?: ReactNode }): JSX.Element
 
