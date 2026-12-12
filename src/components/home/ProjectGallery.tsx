@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
-import { PosterFallback } from '@/components/projects/PosterFallback'
+import { GalleryPoster } from './GalleryPoster'
 
 export interface GalleryProject {
   id: string | number
@@ -37,19 +37,12 @@ export function ProjectGallery({ projects }: { projects: GalleryProject[] }) {
           {projects.map((p, i) => (
             <li key={p.id} className="hgallery__item">
               <Link href={`/projects/${p.slug}`} className="gcard" style={{ '--i': i } as React.CSSProperties}>
-                <span
-                  className={`gcard__poster${p.image ? '' : ' gcard__poster--blank'}`}
-                  style={p.image ? ({ '--poster': `url(${p.image})` } as React.CSSProperties) : undefined}
-                >
-                  {p.image
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={p.image} alt="" loading="lazy" />
-                    : <PosterFallback title={p.title} />}
+                <GalleryPoster image={p.image} title={p.title}>
                   <span className={`gcard__status gcard__status--${p.status}`}>
                     {p.status === 'ongoing' && <span className="dot dot--pulse" />}
                     {STATUS_LABEL[p.status]}
                   </span>
-                </span>
+                </GalleryPoster>
                 <span className="gcard__body">
                   <span className="gcard__title">{p.title}</span>
                   {(p.where || p.when) && (

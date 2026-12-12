@@ -6,6 +6,7 @@ import type { Project } from '@/payload-types'
 import { deriveProjectStatus, type ProjectFilters } from '@/lib/projects'
 import { loadMoreProjects } from '@/app/(frontend)/projects/actions'
 import { PosterFallback } from './PosterFallback'
+import { useImageOk } from './useImageOk'
 
 // ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -61,7 +62,8 @@ function ProjectCard({ p, index }: { p: any; index: number }) {
   const statusKey = deriveProjectStatus(p.startDate, p.endDate)
   const themes: string[] = Array.isArray(p.theme) ? p.theme : p.theme ? [p.theme] : []
   const countries: string[] = (p.countries ?? []).map((c: any) => c.country).filter(Boolean)
-  const coverUrl = p.coverImage?.url ?? null
+  const coverOk = useImageOk(p.coverImage?.url)
+  const coverUrl = coverOk ? p.coverImage.url as string : null
   const role = ROLE_LABEL[p.projectRole as string] ?? null
   const when = dateRange(p)
   const where = countries.length > 0 ? `${countries.slice(0, 3).join(', ')}${countries.length > 3 ? ` +${countries.length - 3}` : ''}` : ''
