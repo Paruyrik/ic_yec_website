@@ -16,7 +16,7 @@ interface HeroDeadline { slug: string; title: string; days: number; type: string
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
 import { CallRow } from '@/components/open-calls/CallRow'
 import { HomeMapClient as HomeMap } from '@/components/home/HomeMapClient'
-import { PostCard } from '@/components/posts/PostCard'
+import { HomeNews } from '@/components/home/HomeNews'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
 import { withLiveProjectCount } from '@/lib/stats'
 
@@ -190,7 +190,7 @@ export default async function HomePage() {
         sort: 'order',
       }).catch(() => ({ docs: [] as Project[] })),
 
-      findPosts({ locale, limit: 3 }),
+      findPosts({ locale, limit: 4 }),
     ])
 
   const projects = projectsResult.docs
@@ -219,7 +219,10 @@ export default async function HomePage() {
     projectName: s.projectName,
   }))
   const newsletters = newslettersResult.docs
-  const posts = postsResult.docs.map((p) => toPostCard(p, locale))
+  // Featured story leads, then the newest.
+  const posts = [...postsResult.docs]
+    .sort((a: any, b: any) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+    .map((p) => toPostCard(p, locale))
   const allCountries = Array.from(
     new Set(mapProjects.flatMap((p: any) => (p.countries ?? []).map((c: any) => c.country).filter(Boolean)))
   ) as string[]
@@ -491,19 +494,7 @@ export default async function HomePage() {
       )}
 
       {/* Latest news */}
-      {posts.length > 0 && (
-        <section className="section section--white">
-          <div className="container">
-            <div className="section-header" data-reveal>
-              <h2 className="section-header__title">Latest news</h2>
-              <Link href="/news" className="section-header__link">All news <ArrowIcon size={14} /></Link>
-            </div>
-            <div className="grid-3">
-              {posts.map((p, i) => <div key={p.id} data-reveal data-reveal-delay={i}><PostCard post={p} /></div>)}
-            </div>
-          </div>
-        </section>
-      )}
+      <HomeNews posts={posts} />
 
       {/* Application timeline */}
       {timeline?.enabled && timeline.steps?.length > 0 && (
