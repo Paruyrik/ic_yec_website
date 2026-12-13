@@ -49,6 +49,10 @@ export const enum_projects_funding_source = pgEnum('enum_projects_funding_source
   'national',
   'private',
 ])
+export const enum_projects_project_role = pgEnum('enum_projects_project_role', [
+  'coordinator',
+  'partner',
+])
 export const enum_open_calls_blocks_heading_field_level = pgEnum(
   'enum_open_calls_blocks_heading_field_level',
   ['h2', 'h3', 'h4'],
@@ -90,6 +94,37 @@ export const enum_faqs_category = pgEnum('enum_faqs_category', [
   'youth-exchanges',
   'training-courses',
   'general',
+])
+export const enum_posts_category = pgEnum('enum_posts_category', [
+  'news',
+  'event',
+  'story',
+  'announcement',
+])
+export const enum_partner_applications_project_interests = pgEnum(
+  'enum_partner_applications_project_interests',
+  ['youth-exchange', 'training-course', 'esc-volunteering', 'seminar', 'other'],
+)
+export const enum_partner_applications_org_type = pgEnum('enum_partner_applications_org_type', [
+  'youth-ngo',
+  'school',
+  'youth-centre',
+  'cultural',
+  'municipality',
+  'other',
+])
+export const enum_partner_applications_status = pgEnum('enum_partner_applications_status', [
+  'new',
+  'reviewing',
+  'contacted',
+  'approved',
+  'declined',
+])
+export const enum_contact_messages_status = pgEnum('enum_contact_messages_status', [
+  'new',
+  'read',
+  'replied',
+  'archived',
 ])
 export const enum_site_settings_theme_impact_themes_theme = pgEnum(
   'enum_site_settings_theme_impact_themes_theme',
@@ -338,13 +373,38 @@ export const projects_gallery = pgTable(
   ],
 )
 
+export const projects_reels = pgTable(
+  'projects_reels',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    url: varchar('url').notNull(),
+    cover: integer('cover_id').references(() => media.id, {
+      onDelete: 'set null',
+    }),
+    caption: varchar('caption'),
+  },
+  (columns) => [
+    index('projects_reels_order_idx').on(columns._order),
+    index('projects_reels_parent_id_idx').on(columns._parentID),
+    index('projects_reels_cover_idx').on(columns.cover),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [projects.id],
+      name: 'projects_reels_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
 export const projects = pgTable(
   'projects',
   {
     id: serial('id').primaryKey(),
     slug: varchar('slug').notNull(),
-    status: enum_projects_status('status').notNull(),
+    status: enum_projects_status('status'),
     fundingSource: enum_projects_funding_source('funding_source'),
+    projectRole: enum_projects_project_role('project_role'),
     startDate: timestamp('start_date', { mode: 'string', withTimezone: true, precision: 3 }),
     endDate: timestamp('end_date', { mode: 'string', withTimezone: true, precision: 3 }),
     participants: numeric('participants', { mode: 'number' }),
@@ -353,6 +413,7 @@ export const projects = pgTable(
     coverImage: integer('cover_image_id').references(() => media.id, {
       onDelete: 'set null',
     }),
+    order: numeric('order', { mode: 'number' }),
     updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
       .defaultNow()
       .notNull(),
@@ -1708,11 +1769,88 @@ export const stories_locales = pgTable(
   ],
 )
 
+export const posts_reels = pgTable(
+  'posts_reels',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    url: varchar('url').notNull(),
+    cover: integer('cover_id').references(() => media.id, {
+      onDelete: 'set null',
+    }),
+    caption: varchar('caption'),
+  },
+  (columns) => [
+    index('posts_reels_order_idx').on(columns._order),
+    index('posts_reels_parent_id_idx').on(columns._parentID),
+    index('posts_reels_cover_idx').on(columns.cover),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [posts.id],
+      name: 'posts_reels_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const posts = pgTable(
+  'posts',
+  {
+    id: serial('id').primaryKey(),
+    slug: varchar('slug').notNull(),
+    coverImage: integer('cover_image_id').references(() => media.id, {
+      onDelete: 'set null',
+    }),
+    publishedDate: timestamp('published_date', {
+      mode: 'string',
+      withTimezone: true,
+      precision: 3,
+    }).notNull(),
+    category: enum_posts_category('category').notNull().default('news'),
+    author: varchar('author'),
+    featured: boolean('featured').default(false),
+    published: boolean('published').default(true),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => [
+    uniqueIndex('posts_slug_idx').on(columns.slug),
+    index('posts_cover_image_idx').on(columns.coverImage),
+    index('posts_updated_at_idx').on(columns.updatedAt),
+    index('posts_created_at_idx').on(columns.createdAt),
+  ],
+)
+
+export const posts_locales = pgTable(
+  'posts_locales',
+  {
+    title: varchar('title').notNull(),
+    excerpt: varchar('excerpt'),
+    content: jsonb('content'),
+    id: serial('id').primaryKey(),
+    _locale: enum__locales('_locale').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+  },
+  (columns) => [
+    uniqueIndex('posts_locales_locale_parent_id_unique').on(columns._locale, columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [posts.id],
+      name: 'posts_locales_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
 export const newsletters = pgTable(
   'newsletters',
   {
     id: serial('id').primaryKey(),
     title: varchar('title').notNull(),
+    slug: varchar('slug').notNull(),
     issueName: varchar('issue_name'),
     publishedDate: timestamp('published_date', {
       mode: 'string',
@@ -1733,9 +1871,80 @@ export const newsletters = pgTable(
       .notNull(),
   },
   (columns) => [
+    uniqueIndex('newsletters_slug_idx').on(columns.slug),
     index('newsletters_cover_image_idx').on(columns.coverImage),
     index('newsletters_updated_at_idx').on(columns.updatedAt),
     index('newsletters_created_at_idx').on(columns.createdAt),
+  ],
+)
+
+export const partner_applications_project_interests = pgTable(
+  'partner_applications_project_interests',
+  {
+    order: integer('order').notNull(),
+    parent: integer('parent_id').notNull(),
+    value: enum_partner_applications_project_interests('value'),
+    id: serial('id').primaryKey(),
+  },
+  (columns) => [
+    index('partner_applications_project_interests_order_idx').on(columns.order),
+    index('partner_applications_project_interests_parent_idx').on(columns.parent),
+    foreignKey({
+      columns: [columns['parent']],
+      foreignColumns: [partner_applications.id],
+      name: 'partner_applications_project_interests_parent_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const partner_applications = pgTable(
+  'partner_applications',
+  {
+    id: serial('id').primaryKey(),
+    orgName: varchar('org_name').notNull(),
+    orgType: enum_partner_applications_org_type('org_type').notNull(),
+    country: varchar('country').notNull(),
+    website: varchar('website'),
+    contactName: varchar('contact_name').notNull(),
+    email: varchar('email').notNull(),
+    contactRole: varchar('contact_role'),
+    message: varchar('message').notNull(),
+    howHeard: varchar('how_heard'),
+    status: enum_partner_applications_status('status').notNull().default('new'),
+    adminNotes: varchar('admin_notes'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => [
+    index('partner_applications_updated_at_idx').on(columns.updatedAt),
+    index('partner_applications_created_at_idx').on(columns.createdAt),
+  ],
+)
+
+export const contact_messages = pgTable(
+  'contact_messages',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name').notNull(),
+    email: varchar('email').notNull(),
+    subject: varchar('subject').notNull(),
+    message: varchar('message').notNull(),
+    status: enum_contact_messages_status('status').notNull().default('new'),
+    adminNotes: varchar('admin_notes'),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => [
+    index('contact_messages_updated_at_idx').on(columns.updatedAt),
+    index('contact_messages_created_at_idx').on(columns.createdAt),
   ],
 )
 
@@ -1787,7 +1996,10 @@ export const payload_locked_documents_rels = pgTable(
     'form-templatesID': integer('form_templates_id'),
     faqsID: integer('faqs_id'),
     storiesID: integer('stories_id'),
+    postsID: integer('posts_id'),
     newslettersID: integer('newsletters_id'),
+    'partner-applicationsID': integer('partner_applications_id'),
+    'contact-messagesID': integer('contact_messages_id'),
   },
   (columns) => [
     index('payload_locked_documents_rels_order_idx').on(columns.order),
@@ -1805,7 +2017,14 @@ export const payload_locked_documents_rels = pgTable(
     index('payload_locked_documents_rels_form_templates_id_idx').on(columns['form-templatesID']),
     index('payload_locked_documents_rels_faqs_id_idx').on(columns.faqsID),
     index('payload_locked_documents_rels_stories_id_idx').on(columns.storiesID),
+    index('payload_locked_documents_rels_posts_id_idx').on(columns.postsID),
     index('payload_locked_documents_rels_newsletters_id_idx').on(columns.newslettersID),
+    index('payload_locked_documents_rels_partner_applications_id_idx').on(
+      columns['partner-applicationsID'],
+    ),
+    index('payload_locked_documents_rels_contact_messages_id_idx').on(
+      columns['contact-messagesID'],
+    ),
     foreignKey({
       columns: [columns['parent']],
       foreignColumns: [payload_locked_documents.id],
@@ -1872,9 +2091,24 @@ export const payload_locked_documents_rels = pgTable(
       name: 'payload_locked_documents_rels_stories_fk',
     }).onDelete('cascade'),
     foreignKey({
+      columns: [columns['postsID']],
+      foreignColumns: [posts.id],
+      name: 'payload_locked_documents_rels_posts_fk',
+    }).onDelete('cascade'),
+    foreignKey({
       columns: [columns['newslettersID']],
       foreignColumns: [newsletters.id],
       name: 'payload_locked_documents_rels_newsletters_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [columns['partner-applicationsID']],
+      foreignColumns: [partner_applications.id],
+      name: 'payload_locked_documents_rels_partner_applications_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [columns['contact-messagesID']],
+      foreignColumns: [contact_messages.id],
+      name: 'payload_locked_documents_rels_contact_messages_fk',
     }).onDelete('cascade'),
   ],
 )
@@ -2023,6 +2257,86 @@ export const projects_settings_locales = pgTable(
       columns: [columns['_parentID']],
       foreignColumns: [projects_settings.id],
       name: 'projects_settings_locales_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_footer_columns_links = pgTable(
+  'site_settings_footer_columns_links',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: varchar('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    url: varchar('url').notNull(),
+    external: boolean('external').default(false),
+  },
+  (columns) => [
+    index('site_settings_footer_columns_links_order_idx').on(columns._order),
+    index('site_settings_footer_columns_links_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings_footer_columns.id],
+      name: 'site_settings_footer_columns_links_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_footer_columns_links_locales = pgTable(
+  'site_settings_footer_columns_links_locales',
+  {
+    label: varchar('label').notNull(),
+    id: serial('id').primaryKey(),
+    _locale: enum__locales('_locale').notNull(),
+    _parentID: varchar('_parent_id').notNull(),
+  },
+  (columns) => [
+    uniqueIndex('site_settings_footer_columns_links_locales_locale_parent_id_').on(
+      columns._locale,
+      columns._parentID,
+    ),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings_footer_columns_links.id],
+      name: 'site_settings_footer_columns_links_locales_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_footer_columns = pgTable(
+  'site_settings_footer_columns',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+  },
+  (columns) => [
+    index('site_settings_footer_columns_order_idx').on(columns._order),
+    index('site_settings_footer_columns_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_footer_columns_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_footer_columns_locales = pgTable(
+  'site_settings_footer_columns_locales',
+  {
+    heading: varchar('heading').notNull(),
+    id: serial('id').primaryKey(),
+    _locale: enum__locales('_locale').notNull(),
+    _parentID: varchar('_parent_id').notNull(),
+  },
+  (columns) => [
+    uniqueIndex('site_settings_footer_columns_locales_locale_parent_id_unique').on(
+      columns._locale,
+      columns._parentID,
+    ),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings_footer_columns.id],
+      name: 'site_settings_footer_columns_locales_parent_id_fk',
     }).onDelete('cascade'),
   ],
 )
@@ -2212,6 +2526,195 @@ export const site_settings_map_config_cities = pgTable(
   ],
 )
 
+export const site_settings_about_page_timeline = pgTable(
+  'site_settings_about_page_timeline',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    year: varchar('year').notNull(),
+    label: varchar('label').notNull(),
+    desc: varchar('desc'),
+  },
+  (columns) => [
+    index('site_settings_about_page_timeline_order_idx').on(columns._order),
+    index('site_settings_about_page_timeline_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_timeline_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_page_stats = pgTable(
+  'site_settings_about_page_page_stats',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    value: varchar('value').notNull(),
+    label: varchar('label').notNull(),
+    icon: varchar('icon'),
+    sub: varchar('sub'),
+  },
+  (columns) => [
+    index('site_settings_about_page_page_stats_order_idx').on(columns._order),
+    index('site_settings_about_page_page_stats_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_page_stats_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_how_we_work = pgTable(
+  'site_settings_about_page_how_we_work',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    step: varchar('step').notNull(),
+    title: varchar('title').notNull(),
+    desc: varchar('desc'),
+  },
+  (columns) => [
+    index('site_settings_about_page_how_we_work_order_idx').on(columns._order),
+    index('site_settings_about_page_how_we_work_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_how_we_work_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_focus_areas = pgTable(
+  'site_settings_about_page_focus_areas',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    icon: varchar('icon'),
+    label: varchar('label').notNull(),
+    desc: varchar('desc'),
+  },
+  (columns) => [
+    index('site_settings_about_page_focus_areas_order_idx').on(columns._order),
+    index('site_settings_about_page_focus_areas_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_focus_areas_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_hero_stats = pgTable(
+  'site_settings_about_page_hero_stats',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    value: varchar('value').notNull(),
+    label: varchar('label').notNull(),
+  },
+  (columns) => [
+    index('site_settings_about_page_hero_stats_order_idx').on(columns._order),
+    index('site_settings_about_page_hero_stats_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_hero_stats_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_erasmus_benefits = pgTable(
+  'site_settings_about_page_erasmus_benefits',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    icon: varchar('icon'),
+    label: varchar('label').notNull(),
+  },
+  (columns) => [
+    index('site_settings_about_page_erasmus_benefits_order_idx').on(columns._order),
+    index('site_settings_about_page_erasmus_benefits_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_erasmus_benefits_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_page_cta_cards = pgTable(
+  'site_settings_about_page_cta_cards',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    icon: varchar('icon'),
+    title: varchar('title').notNull(),
+    desc: varchar('desc'),
+    href: varchar('href').notNull(),
+    linkLabel: varchar('link_label').notNull(),
+  },
+  (columns) => [
+    index('site_settings_about_page_cta_cards_order_idx').on(columns._order),
+    index('site_settings_about_page_cta_cards_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_page_cta_cards_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_section_focus_areas = pgTable(
+  'site_settings_about_section_focus_areas',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    icon: varchar('icon'),
+    label: varchar('label').notNull(),
+  },
+  (columns) => [
+    index('site_settings_about_section_focus_areas_order_idx').on(columns._order),
+    index('site_settings_about_section_focus_areas_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_section_focus_areas_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
+export const site_settings_about_section_stats = pgTable(
+  'site_settings_about_section_stats',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    value: varchar('value').notNull(),
+    label: varchar('label').notNull(),
+    icon: varchar('icon'),
+  },
+  (columns) => [
+    index('site_settings_about_section_stats_order_idx').on(columns._order),
+    index('site_settings_about_section_stats_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [site_settings.id],
+      name: 'site_settings_about_section_stats_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
 export const site_settings_theme_impact_themes = pgTable(
   'site_settings_theme_impact_themes',
   {
@@ -2237,6 +2740,13 @@ export const site_settings_theme_impact_themes = pgTable(
 
 export const site_settings = pgTable('site_settings', {
   id: serial('id').primaryKey(),
+  contact_email: varchar('contact_email'),
+  contact_phone: varchar('contact_phone'),
+  contact_social_instagram: varchar('contact_social_instagram'),
+  contact_social_facebook: varchar('contact_social_facebook'),
+  contact_social_linkedin: varchar('contact_social_linkedin'),
+  contact_social_youtube: varchar('contact_social_youtube'),
+  contact_social_tiktok: varchar('contact_social_tiktok'),
   timeline_enabled: boolean('timeline_enabled').default(true),
   erasmusExplainer_enabled: boolean('erasmus_explainer_enabled').default(true),
   partnerPortal_enabled: boolean('partner_portal_enabled').default(true),
@@ -2252,6 +2762,93 @@ export const site_settings = pgTable('site_settings', {
   mapConfig_activeCountryColor: varchar('map_config_active_country_color').default('#3D3785'),
   mapConfig_homeCityColor: varchar('map_config_home_city_color').default('#E8A0A0'),
   mapConfig_partnerCityColor: varchar('map_config_partner_city_color').default('#8B85E8'),
+  mapConfig_inactiveCountryColor: varchar('map_config_inactive_country_color').default('#1e1d3a'),
+  mapConfig_backgroundColor: varchar('map_config_background_color').default('#0f0e1a'),
+  aboutPage_heroTitle: varchar('about_page_hero_title').default(
+    'International Center for Youth Empowerment Cooperation',
+  ),
+  aboutPage_heroSubtitle: varchar('about_page_hero_subtitle').default(
+    'We are an Armenian youth NGO dedicated to creating spaces where young people from different countries meet, learn from each other, and return home with the skills and motivation to drive change in their own communities.',
+  ),
+  aboutPage_storyHeading: varchar('about_page_story_heading').default(
+    'From a small team in Yerevan to a European network',
+  ),
+  aboutPage_storyParagraph1: varchar('about_page_story_paragraph1').default(
+    'IC-YEC was founded in 2018 by a group of young Armenians who had participated in Erasmus+ exchanges and came back with a conviction: that non-formal learning across borders is one of the most powerful tools for personal growth that exists. They wanted to make that experience available to more young people in Armenia - and to put Armenian youth on the European map.',
+  ),
+  aboutPage_storyParagraph2: varchar('about_page_story_paragraph2').default(
+    'Over the following years we built a network of partner organisations across Europe and the South Caucasus, obtained Erasmus+ accreditation, and ran projects on themes ranging from street art and graphic facilitation to sport inclusion and digital literacy. Each project brought together young people who would never otherwise have met, and sent them home with new friends, new skills, and a wider sense of what is possible.',
+  ),
+  aboutPage_missionBody: varchar('about_page_mission_body').default(
+    'To support the personal development of young people through high-quality non-formal education programmes that transcend borders and build European citizenship.',
+  ),
+  aboutPage_visionBody: varchar('about_page_vision_body').default(
+    'A Europe where every young person has access to transformative learning experiences regardless of their background, geography, or financial situation.',
+  ),
+  aboutPage_valuesBody: varchar('about_page_values_body').default(
+    'Inclusivity · Empathy · Collaboration · Curiosity · Respect for diversity and the environment.',
+  ),
+  aboutPage_erasmusTitle: varchar('about_page_erasmus_title').default(
+    'Erasmus+ accreditation - what it means for you',
+  ),
+  aboutPage_erasmusBody: varchar('about_page_erasmus_body').default(
+    "IC-YEC holds a multi-annual Erasmus+ accreditation. This means every exchange and training course we run meets the European Union's quality standards for non-formal education - and that participation is always fully funded: travel, accommodation, meals, and activities are covered for participants. No financial barrier should stand between a young person and a life-changing experience.",
+  ),
+  aboutPage_showPartnersSection: boolean('about_page_show_partners_section').default(false),
+  aboutPage_ctaHeading: varchar('about_page_cta_heading').default('Get involved with IC-YEC'),
+  aboutPage_ctaBody: varchar('about_page_cta_body').default(
+    "Whether you're a young person looking to join a project, an organisation wanting to partner with us, or someone who believes in our work - there's a place for you here.",
+  ),
+  aboutPage_heroBadge: varchar('about_page_hero_badge').default(
+    'Youth NGO · Yerevan, Armenia · Est. 2018',
+  ),
+  aboutPage_storyLabel: varchar('about_page_story_label').default('Our story'),
+  aboutPage_storyExtra: varchar('about_page_story_extra').default(
+    'Today IC-YEC is also the official representative of Masterpeace in Armenia - a global NGO using art and sport to build a culture of peace. It is a partnership that reflects everything we believe in.',
+  ),
+  aboutPage_missionVisionLabel: varchar('about_page_mission_vision_label').default(
+    'What drives us',
+  ),
+  aboutPage_missionVisionTitle: varchar('about_page_mission_vision_title').default(
+    'Mission, Vision & Values',
+  ),
+  aboutPage_missionHeading: varchar('about_page_mission_heading').default('Mission'),
+  aboutPage_missionIcon: varchar('about_page_mission_icon').default('🎯'),
+  aboutPage_visionHeading: varchar('about_page_vision_heading').default('Vision'),
+  aboutPage_visionIcon: varchar('about_page_vision_icon').default('👁️'),
+  aboutPage_valuesHeading: varchar('about_page_values_heading').default('Values'),
+  aboutPage_valuesIcon: varchar('about_page_values_icon').default('💛'),
+  aboutPage_impactLabel: varchar('about_page_impact_label').default('By the numbers'),
+  aboutPage_impactTitle: varchar('about_page_impact_title').default('Our impact since 2018'),
+  aboutPage_howWeWorkLabel: varchar('about_page_how_we_work_label').default('Our approach'),
+  aboutPage_howWeWorkTitle: varchar('about_page_how_we_work_title').default('How we work'),
+  aboutPage_focusAreasLabel: varchar('about_page_focus_areas_label').default('Our programmes'),
+  aboutPage_focusAreasTitle: varchar('about_page_focus_areas_title').default('What we work on'),
+  aboutPage_erasmusBadge: varchar('about_page_erasmus_badge').default(
+    '🇪🇺 Erasmus+ Partner Organisation',
+  ),
+  aboutPage_affiliationsLabel: varchar('about_page_affiliations_label').default('Affiliations'),
+  aboutPage_affiliationsTitle: varchar('about_page_affiliations_title').default(
+    'Official representation',
+  ),
+  aboutPage_partnersLabel: varchar('about_page_partners_label').default('Network'),
+  aboutPage_partnersTitle: varchar('about_page_partners_title').default('Our partners'),
+  aboutPage_teamLabel: varchar('about_page_team_label').default('The people'),
+  aboutPage_teamTitle: varchar('about_page_team_title').default('Meet our team'),
+  aboutPage_teamEmptyText: varchar('about_page_team_empty_text').default(
+    'Team profiles coming soon.',
+  ),
+  aboutPage_ctaLabel: varchar('about_page_cta_label').default('Join us'),
+  aboutSection_label: varchar('about_section_label').default('Who we are'),
+  aboutSection_heading: varchar('about_section_heading').default(
+    'More than an NGO - a community of doers',
+  ),
+  aboutSection_intro: varchar('about_section_intro').default(
+    'Founded in 2018 in Yerevan, IC-YEC brings together young people, educators, and organisations around a shared belief: that hands-on, intercultural learning changes lives. From street-art workshops in Armenia to sport-based inclusion projects in Portugal, every initiative we run is designed to leave a lasting impact.',
+  ),
+  aboutSection_body: jsonb('about_section_body'),
+  aboutSection_ctaLabel: varchar('about_section_cta_label').default('Learn more about us →'),
+  aboutSection_ctaUrl: varchar('about_section_cta_url').default('/about'),
   updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 }),
   createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 }),
 })
@@ -2259,6 +2856,8 @@ export const site_settings = pgTable('site_settings', {
 export const site_settings_locales = pgTable(
   'site_settings_locales',
   {
+    contact_address: varchar('contact_address'),
+    footer_tagline: varchar('footer_tagline'),
     timeline_title: varchar('timeline_title').default('What happens after you apply'),
     erasmusExplainer_title: varchar('erasmus_explainer_title').default('New to Erasmus+?'),
     erasmusExplainer_subtitle: varchar('erasmus_explainer_subtitle'),
@@ -2267,6 +2866,13 @@ export const site_settings_locales = pgTable(
     newsletter_title: varchar('newsletter_title').default('Stay in the loop'),
     newsletter_subtitle: varchar('newsletter_subtitle'),
     newsletter_buttonLabel: varchar('newsletter_button_label').default('Subscribe'),
+    mapConfig_legendActiveLabel: varchar('map_config_legend_active_label').default(
+      'Partner countries',
+    ),
+    mapConfig_legendHomeLabel: varchar('map_config_legend_home_label').default(
+      'IC-YEC headquarters',
+    ),
+    mapConfig_legendCityLabel: varchar('map_config_legend_city_label').default('Partner cities'),
     id: serial('id').primaryKey(),
     _locale: enum__locales('_locale').notNull(),
     _parentID: integer('_parent_id').notNull(),
@@ -2350,6 +2956,18 @@ export const relations_projects_gallery = relations(projects_gallery, ({ one }) 
     relationName: 'image',
   }),
 }))
+export const relations_projects_reels = relations(projects_reels, ({ one }) => ({
+  _parentID: one(projects, {
+    fields: [projects_reels._parentID],
+    references: [projects.id],
+    relationName: 'reels',
+  }),
+  cover: one(media, {
+    fields: [projects_reels.cover],
+    references: [media.id],
+    relationName: 'cover',
+  }),
+}))
 export const relations_projects_locales = relations(projects_locales, ({ one }) => ({
   _parentID: one(projects, {
     fields: [projects_locales._parentID],
@@ -2392,6 +3010,9 @@ export const relations_projects = relations(projects, ({ one, many }) => ({
   }),
   gallery: many(projects_gallery, {
     relationName: 'gallery',
+  }),
+  reels: many(projects_reels, {
+    relationName: 'reels',
   }),
   _locales: many(projects_locales, {
     relationName: '_locales',
@@ -3028,6 +3649,38 @@ export const relations_stories = relations(stories, ({ one, many }) => ({
     relationName: '_locales',
   }),
 }))
+export const relations_posts_reels = relations(posts_reels, ({ one }) => ({
+  _parentID: one(posts, {
+    fields: [posts_reels._parentID],
+    references: [posts.id],
+    relationName: 'reels',
+  }),
+  cover: one(media, {
+    fields: [posts_reels.cover],
+    references: [media.id],
+    relationName: 'cover',
+  }),
+}))
+export const relations_posts_locales = relations(posts_locales, ({ one }) => ({
+  _parentID: one(posts, {
+    fields: [posts_locales._parentID],
+    references: [posts.id],
+    relationName: '_locales',
+  }),
+}))
+export const relations_posts = relations(posts, ({ one, many }) => ({
+  coverImage: one(media, {
+    fields: [posts.coverImage],
+    references: [media.id],
+    relationName: 'coverImage',
+  }),
+  reels: many(posts_reels, {
+    relationName: 'reels',
+  }),
+  _locales: many(posts_locales, {
+    relationName: '_locales',
+  }),
+}))
 export const relations_newsletters = relations(newsletters, ({ one }) => ({
   coverImage: one(media, {
     fields: [newsletters.coverImage],
@@ -3035,6 +3688,22 @@ export const relations_newsletters = relations(newsletters, ({ one }) => ({
     relationName: 'coverImage',
   }),
 }))
+export const relations_partner_applications_project_interests = relations(
+  partner_applications_project_interests,
+  ({ one }) => ({
+    parent: one(partner_applications, {
+      fields: [partner_applications_project_interests.parent],
+      references: [partner_applications.id],
+      relationName: 'projectInterests',
+    }),
+  }),
+)
+export const relations_partner_applications = relations(partner_applications, ({ many }) => ({
+  projectInterests: many(partner_applications_project_interests, {
+    relationName: 'projectInterests',
+  }),
+}))
+export const relations_contact_messages = relations(contact_messages, () => ({}))
 export const relations_payload_kv = relations(payload_kv, () => ({}))
 export const relations_payload_locked_documents_rels = relations(
   payload_locked_documents_rels,
@@ -3104,10 +3773,25 @@ export const relations_payload_locked_documents_rels = relations(
       references: [stories.id],
       relationName: 'stories',
     }),
+    postsID: one(posts, {
+      fields: [payload_locked_documents_rels.postsID],
+      references: [posts.id],
+      relationName: 'posts',
+    }),
     newslettersID: one(newsletters, {
       fields: [payload_locked_documents_rels.newslettersID],
       references: [newsletters.id],
       relationName: 'newsletters',
+    }),
+    'partner-applicationsID': one(partner_applications, {
+      fields: [payload_locked_documents_rels['partner-applicationsID']],
+      references: [partner_applications.id],
+      relationName: 'partner-applications',
+    }),
+    'contact-messagesID': one(contact_messages, {
+      fields: [payload_locked_documents_rels['contact-messagesID']],
+      references: [contact_messages.id],
+      relationName: 'contact-messages',
     }),
   }),
 )
@@ -3182,6 +3866,55 @@ export const relations_projects_settings = relations(projects_settings, ({ many 
     relationName: '_locales',
   }),
 }))
+export const relations_site_settings_footer_columns_links_locales = relations(
+  site_settings_footer_columns_links_locales,
+  ({ one }) => ({
+    _parentID: one(site_settings_footer_columns_links, {
+      fields: [site_settings_footer_columns_links_locales._parentID],
+      references: [site_settings_footer_columns_links.id],
+      relationName: '_locales',
+    }),
+  }),
+)
+export const relations_site_settings_footer_columns_links = relations(
+  site_settings_footer_columns_links,
+  ({ one, many }) => ({
+    _parentID: one(site_settings_footer_columns, {
+      fields: [site_settings_footer_columns_links._parentID],
+      references: [site_settings_footer_columns.id],
+      relationName: 'links',
+    }),
+    _locales: many(site_settings_footer_columns_links_locales, {
+      relationName: '_locales',
+    }),
+  }),
+)
+export const relations_site_settings_footer_columns_locales = relations(
+  site_settings_footer_columns_locales,
+  ({ one }) => ({
+    _parentID: one(site_settings_footer_columns, {
+      fields: [site_settings_footer_columns_locales._parentID],
+      references: [site_settings_footer_columns.id],
+      relationName: '_locales',
+    }),
+  }),
+)
+export const relations_site_settings_footer_columns = relations(
+  site_settings_footer_columns,
+  ({ one, many }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_footer_columns._parentID],
+      references: [site_settings.id],
+      relationName: 'footer_columns',
+    }),
+    _locales: many(site_settings_footer_columns_locales, {
+      relationName: '_locales',
+    }),
+    links: many(site_settings_footer_columns_links, {
+      relationName: 'links',
+    }),
+  }),
+)
 export const relations_site_settings_timeline_steps_locales = relations(
   site_settings_timeline_steps_locales,
   ({ one }) => ({
@@ -3284,6 +4017,96 @@ export const relations_site_settings_map_config_cities = relations(
     }),
   }),
 )
+export const relations_site_settings_about_page_timeline = relations(
+  site_settings_about_page_timeline,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_timeline._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_timeline',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_page_stats = relations(
+  site_settings_about_page_page_stats,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_page_stats._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_pageStats',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_how_we_work = relations(
+  site_settings_about_page_how_we_work,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_how_we_work._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_howWeWork',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_focus_areas = relations(
+  site_settings_about_page_focus_areas,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_focus_areas._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_focusAreas',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_hero_stats = relations(
+  site_settings_about_page_hero_stats,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_hero_stats._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_heroStats',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_erasmus_benefits = relations(
+  site_settings_about_page_erasmus_benefits,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_erasmus_benefits._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_erasmusBenefits',
+    }),
+  }),
+)
+export const relations_site_settings_about_page_cta_cards = relations(
+  site_settings_about_page_cta_cards,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_page_cta_cards._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutPage_ctaCards',
+    }),
+  }),
+)
+export const relations_site_settings_about_section_focus_areas = relations(
+  site_settings_about_section_focus_areas,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_section_focus_areas._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutSection_focusAreas',
+    }),
+  }),
+)
+export const relations_site_settings_about_section_stats = relations(
+  site_settings_about_section_stats,
+  ({ one }) => ({
+    _parentID: one(site_settings, {
+      fields: [site_settings_about_section_stats._parentID],
+      references: [site_settings.id],
+      relationName: 'aboutSection_stats',
+    }),
+  }),
+)
 export const relations_site_settings_theme_impact_themes = relations(
   site_settings_theme_impact_themes,
   ({ one }) => ({
@@ -3302,6 +4125,9 @@ export const relations_site_settings_locales = relations(site_settings_locales, 
   }),
 }))
 export const relations_site_settings = relations(site_settings, ({ many }) => ({
+  footer_columns: many(site_settings_footer_columns, {
+    relationName: 'footer_columns',
+  }),
   timeline_steps: many(site_settings_timeline_steps, {
     relationName: 'timeline_steps',
   }),
@@ -3317,6 +4143,33 @@ export const relations_site_settings = relations(site_settings, ({ many }) => ({
   mapConfig_cities: many(site_settings_map_config_cities, {
     relationName: 'mapConfig_cities',
   }),
+  aboutPage_timeline: many(site_settings_about_page_timeline, {
+    relationName: 'aboutPage_timeline',
+  }),
+  aboutPage_pageStats: many(site_settings_about_page_page_stats, {
+    relationName: 'aboutPage_pageStats',
+  }),
+  aboutPage_howWeWork: many(site_settings_about_page_how_we_work, {
+    relationName: 'aboutPage_howWeWork',
+  }),
+  aboutPage_focusAreas: many(site_settings_about_page_focus_areas, {
+    relationName: 'aboutPage_focusAreas',
+  }),
+  aboutPage_heroStats: many(site_settings_about_page_hero_stats, {
+    relationName: 'aboutPage_heroStats',
+  }),
+  aboutPage_erasmusBenefits: many(site_settings_about_page_erasmus_benefits, {
+    relationName: 'aboutPage_erasmusBenefits',
+  }),
+  aboutPage_ctaCards: many(site_settings_about_page_cta_cards, {
+    relationName: 'aboutPage_ctaCards',
+  }),
+  aboutSection_focusAreas: many(site_settings_about_section_focus_areas, {
+    relationName: 'aboutSection_focusAreas',
+  }),
+  aboutSection_stats: many(site_settings_about_section_stats, {
+    relationName: 'aboutSection_stats',
+  }),
   themeImpact_themes: many(site_settings_theme_impact_themes, {
     relationName: 'themeImpact_themes',
   }),
@@ -3331,6 +4184,7 @@ type DatabaseSchema = {
   enum_projects_map_points_type: typeof enum_projects_map_points_type
   enum_projects_status: typeof enum_projects_status
   enum_projects_funding_source: typeof enum_projects_funding_source
+  enum_projects_project_role: typeof enum_projects_project_role
   enum_open_calls_blocks_heading_field_level: typeof enum_open_calls_blocks_heading_field_level
   enum_open_calls_type: typeof enum_open_calls_type
   enum_open_calls_status: typeof enum_open_calls_status
@@ -3338,6 +4192,11 @@ type DatabaseSchema = {
   enum_partners_type: typeof enum_partners_type
   enum_form_templates_blocks_heading_field_level: typeof enum_form_templates_blocks_heading_field_level
   enum_faqs_category: typeof enum_faqs_category
+  enum_posts_category: typeof enum_posts_category
+  enum_partner_applications_project_interests: typeof enum_partner_applications_project_interests
+  enum_partner_applications_org_type: typeof enum_partner_applications_org_type
+  enum_partner_applications_status: typeof enum_partner_applications_status
+  enum_contact_messages_status: typeof enum_contact_messages_status
   enum_site_settings_theme_impact_themes_theme: typeof enum_site_settings_theme_impact_themes_theme
   users_sessions: typeof users_sessions
   users: typeof users
@@ -3349,6 +4208,7 @@ type DatabaseSchema = {
   projects_outcomes: typeof projects_outcomes
   projects_testimonials: typeof projects_testimonials
   projects_gallery: typeof projects_gallery
+  projects_reels: typeof projects_reels
   projects: typeof projects
   projects_locales: typeof projects_locales
   projects_rels: typeof projects_rels
@@ -3406,7 +4266,13 @@ type DatabaseSchema = {
   faqs_locales: typeof faqs_locales
   stories: typeof stories
   stories_locales: typeof stories_locales
+  posts_reels: typeof posts_reels
+  posts: typeof posts
+  posts_locales: typeof posts_locales
   newsletters: typeof newsletters
+  partner_applications_project_interests: typeof partner_applications_project_interests
+  partner_applications: typeof partner_applications
+  contact_messages: typeof contact_messages
   payload_kv: typeof payload_kv
   payload_locked_documents: typeof payload_locked_documents
   payload_locked_documents_rels: typeof payload_locked_documents_rels
@@ -3418,6 +4284,10 @@ type DatabaseSchema = {
   projects_settings_impact_stats_stats_locales: typeof projects_settings_impact_stats_stats_locales
   projects_settings: typeof projects_settings
   projects_settings_locales: typeof projects_settings_locales
+  site_settings_footer_columns_links: typeof site_settings_footer_columns_links
+  site_settings_footer_columns_links_locales: typeof site_settings_footer_columns_links_locales
+  site_settings_footer_columns: typeof site_settings_footer_columns
+  site_settings_footer_columns_locales: typeof site_settings_footer_columns_locales
   site_settings_timeline_steps: typeof site_settings_timeline_steps
   site_settings_timeline_steps_locales: typeof site_settings_timeline_steps_locales
   site_settings_erasmus_explainer_items: typeof site_settings_erasmus_explainer_items
@@ -3427,6 +4297,15 @@ type DatabaseSchema = {
   site_settings_partner_portal_requirements: typeof site_settings_partner_portal_requirements
   site_settings_partner_portal_requirements_locales: typeof site_settings_partner_portal_requirements_locales
   site_settings_map_config_cities: typeof site_settings_map_config_cities
+  site_settings_about_page_timeline: typeof site_settings_about_page_timeline
+  site_settings_about_page_page_stats: typeof site_settings_about_page_page_stats
+  site_settings_about_page_how_we_work: typeof site_settings_about_page_how_we_work
+  site_settings_about_page_focus_areas: typeof site_settings_about_page_focus_areas
+  site_settings_about_page_hero_stats: typeof site_settings_about_page_hero_stats
+  site_settings_about_page_erasmus_benefits: typeof site_settings_about_page_erasmus_benefits
+  site_settings_about_page_cta_cards: typeof site_settings_about_page_cta_cards
+  site_settings_about_section_focus_areas: typeof site_settings_about_section_focus_areas
+  site_settings_about_section_stats: typeof site_settings_about_section_stats
   site_settings_theme_impact_themes: typeof site_settings_theme_impact_themes
   site_settings: typeof site_settings
   site_settings_locales: typeof site_settings_locales
@@ -3440,6 +4319,7 @@ type DatabaseSchema = {
   relations_projects_outcomes: typeof relations_projects_outcomes
   relations_projects_testimonials: typeof relations_projects_testimonials
   relations_projects_gallery: typeof relations_projects_gallery
+  relations_projects_reels: typeof relations_projects_reels
   relations_projects_locales: typeof relations_projects_locales
   relations_projects_rels: typeof relations_projects_rels
   relations_projects: typeof relations_projects
@@ -3497,7 +4377,13 @@ type DatabaseSchema = {
   relations_faqs: typeof relations_faqs
   relations_stories_locales: typeof relations_stories_locales
   relations_stories: typeof relations_stories
+  relations_posts_reels: typeof relations_posts_reels
+  relations_posts_locales: typeof relations_posts_locales
+  relations_posts: typeof relations_posts
   relations_newsletters: typeof relations_newsletters
+  relations_partner_applications_project_interests: typeof relations_partner_applications_project_interests
+  relations_partner_applications: typeof relations_partner_applications
+  relations_contact_messages: typeof relations_contact_messages
   relations_payload_kv: typeof relations_payload_kv
   relations_payload_locked_documents_rels: typeof relations_payload_locked_documents_rels
   relations_payload_locked_documents: typeof relations_payload_locked_documents
@@ -3509,6 +4395,10 @@ type DatabaseSchema = {
   relations_projects_settings_impact_stats_stats: typeof relations_projects_settings_impact_stats_stats
   relations_projects_settings_locales: typeof relations_projects_settings_locales
   relations_projects_settings: typeof relations_projects_settings
+  relations_site_settings_footer_columns_links_locales: typeof relations_site_settings_footer_columns_links_locales
+  relations_site_settings_footer_columns_links: typeof relations_site_settings_footer_columns_links
+  relations_site_settings_footer_columns_locales: typeof relations_site_settings_footer_columns_locales
+  relations_site_settings_footer_columns: typeof relations_site_settings_footer_columns
   relations_site_settings_timeline_steps_locales: typeof relations_site_settings_timeline_steps_locales
   relations_site_settings_timeline_steps: typeof relations_site_settings_timeline_steps
   relations_site_settings_erasmus_explainer_items_locales: typeof relations_site_settings_erasmus_explainer_items_locales
@@ -3518,6 +4408,15 @@ type DatabaseSchema = {
   relations_site_settings_partner_portal_requirements_locales: typeof relations_site_settings_partner_portal_requirements_locales
   relations_site_settings_partner_portal_requirements: typeof relations_site_settings_partner_portal_requirements
   relations_site_settings_map_config_cities: typeof relations_site_settings_map_config_cities
+  relations_site_settings_about_page_timeline: typeof relations_site_settings_about_page_timeline
+  relations_site_settings_about_page_page_stats: typeof relations_site_settings_about_page_page_stats
+  relations_site_settings_about_page_how_we_work: typeof relations_site_settings_about_page_how_we_work
+  relations_site_settings_about_page_focus_areas: typeof relations_site_settings_about_page_focus_areas
+  relations_site_settings_about_page_hero_stats: typeof relations_site_settings_about_page_hero_stats
+  relations_site_settings_about_page_erasmus_benefits: typeof relations_site_settings_about_page_erasmus_benefits
+  relations_site_settings_about_page_cta_cards: typeof relations_site_settings_about_page_cta_cards
+  relations_site_settings_about_section_focus_areas: typeof relations_site_settings_about_section_focus_areas
+  relations_site_settings_about_section_stats: typeof relations_site_settings_about_section_stats
   relations_site_settings_theme_impact_themes: typeof relations_site_settings_theme_impact_themes
   relations_site_settings_locales: typeof relations_site_settings_locales
   relations_site_settings: typeof relations_site_settings

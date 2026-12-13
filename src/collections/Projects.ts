@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { revalidateCollection } from '@/lib/revalidate'
 import { deriveProjectStatus } from '@/lib/projects'
+import { reelsField } from '@/fields/reels'
 
 export const Projects: CollectionConfig = {
   slug: 'projects',
@@ -117,6 +118,7 @@ export const Projects: CollectionConfig = {
     { name: 'featured', type: 'checkbox', defaultValue: false, admin: { description: 'Show on homepage featured section.', position: 'sidebar' } },
     { name: 'coverImage', type: 'upload', relationTo: 'media', admin: { position: 'sidebar' } },
     { name: 'gallery', type: 'array', fields: [{ name: 'image', type: 'upload', relationTo: 'media' }] },
+    reelsField,
     { name: 'summary', type: 'textarea', localized: true },
     { name: 'content', type: 'richText', localized: true },
     {

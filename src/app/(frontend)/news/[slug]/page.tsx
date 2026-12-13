@@ -8,6 +8,7 @@ import { findPosts, toPostCard } from '@/lib/postsQuery'
 import { CategoryBadge, PostCard } from '@/components/posts/PostCard'
 import { PageHero } from '@/components/ui/PageHero'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { ReelsStrip, toReels } from '@/components/reels/ReelsStrip'
 
 type Params = { params: Promise<{ slug: string }> }
 
@@ -99,6 +100,8 @@ export default async function PostPage({ params }: Params) {
                 <RichText data={post.content} />
               </div>
             ) : null}
+
+            <ReelsStrip reels={toReels((post as any).reels)} title="Watch" label={title} />
 
             {/* Share + back */}
             <div style={{

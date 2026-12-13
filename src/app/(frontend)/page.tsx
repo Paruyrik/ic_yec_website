@@ -17,6 +17,7 @@ import { ArrowIcon } from '@/components/ui/ArrowIcon'
 import { CallRow } from '@/components/open-calls/CallRow'
 import { HomeMapClient as HomeMap } from '@/components/home/HomeMapClient'
 import { HomeNews } from '@/components/home/HomeNews'
+import { ReelsStrip, toReels } from '@/components/reels/ReelsStrip'
 import { findPosts, toPostCard } from '@/lib/postsQuery'
 import { withLiveProjectCount } from '@/lib/stats'
 
@@ -147,7 +148,7 @@ export default async function HomePage() {
   const locale = await getLocale()
   const payload = await getPayloadClient()
 
-  const [projectsResult, openCallsResult, storiesResult, newslettersResult, settings, mapProjectsResult, postsResult] =
+  const [projectsResult, openCallsResult, storiesResult, newslettersResult, settings, mapProjectsResult, postsResult, reelPostsResult] =
     await Promise.all([
       payload.getCachedCollection<'projects'>({
         collection: 'projects',
@@ -191,6 +192,9 @@ export default async function HomePage() {
       }).catch(() => ({ docs: [] as Project[] })),
 
       findPosts({ locale, limit: 4 }),
+
+      // Reels attached to recent posts, for the "from our Instagram" row.
+      findPosts({ locale, limit: 6, where: { 'reels.url': { exists: true } } }).catch(() => ({ docs: [] as any[] })),
     ])
 
   const projects = projectsResult.docs
@@ -219,6 +223,12 @@ export default async function HomePage() {
     projectName: s.projectName,
   }))
   const newsletters = newslettersResult.docs
+  // Newest reels across posts and projects, at most six.
+  const homeReels = [
+    ...(reelPostsResult.docs as any[]).flatMap((p) => toReels(p.reels).map((r) => ({ ...r, caption: r.caption || localStr(p.title, locale) }))),
+    ...(mapProjects as any[]).flatMap((p) => toReels(p.reels).map((r) => ({ ...r, caption: r.caption || (typeof p.title === 'string' ? p.title : localStr(p.title, locale)) }))),
+  ].filter((r, i, all) => all.findIndex((x) => x.url === r.url) === i).slice(0, 6)
+
   // Featured story leads, then the newest.
   const posts = [...postsResult.docs]
     .sort((a: any, b: any) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
@@ -495,6 +505,20 @@ export default async function HomePage() {
 
       {/* Latest news */}
       <HomeNews posts={posts} />
+
+      {/* Reels: played from Instagram only when someone presses play */}
+      {homeReels.length > 0 && (
+        <section className="section reels-section">
+          <div className="container">
+            <ReelsStrip
+              reels={homeReels}
+              title="Straight from our Instagram"
+              lede="Short films from exchanges and meet-ups, made by the young people who were there."
+              tone="dark"
+            />
+          </div>
+        </section>
+      )}
 
       {/* Application timeline */}
       {timeline?.enabled && timeline.steps?.length > 0 && (
