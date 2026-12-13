@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { revalidateCollection } from '@/lib/revalidate'
 import { POST_CATEGORIES } from '@/lib/posts'
+import { reelsField } from '@/fields/reels'
 
 export const Posts: CollectionConfig = {
   slug: 'posts',
@@ -48,6 +49,7 @@ export const Posts: CollectionConfig = {
       admin: { description: 'Shown on cards and at the top of the post. Posters are shown uncropped.' },
     },
     { name: 'content', type: 'richText', localized: true },
+    reelsField,
 
     // ── Sidebar ──────────────────────────────────────────────────────────────
     {

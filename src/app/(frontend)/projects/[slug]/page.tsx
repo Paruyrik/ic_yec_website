@@ -7,6 +7,7 @@ import { GalleryGrid } from '@/components/projects/GalleryGrid'
 import { PageHero } from '@/components/ui/PageHero'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
 import { PosterFallback } from '@/components/projects/PosterFallback'
+import { ReelsStrip, toReels } from '@/components/reels/ReelsStrip'
 
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
   return new Date(d).toLocaleDateString('en-GB', opts ?? { day: 'numeric', month: 'long', year: 'numeric' })
@@ -210,6 +211,20 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
           </aside>
         </div>
       </section>
+
+      {toReels((project as any).reels).length > 0 && (
+        <section className="section reels-section">
+          <div className="container">
+            <ReelsStrip
+              reels={toReels((project as any).reels)}
+              title="See it for yourself"
+              lede="Short films from the project, made by the people who were there."
+              label={title}
+              tone="dark"
+            />
+          </div>
+        </section>
+      )}
 
       {others.length > 0 && (
         <section className="section section--white">

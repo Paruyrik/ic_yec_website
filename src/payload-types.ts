@@ -310,6 +310,23 @@ export interface Project {
         id?: string | null;
       }[]
     | null;
+  /**
+   * Paste links to public Instagram reels. They play on the page from Instagram; nothing is uploaded.
+   */
+  reels?:
+    | {
+        url: string;
+        /**
+         * Optional. Shown until the visitor presses play. A small screenshot of the reel works well.
+         */
+        cover?: (number | null) | Media;
+        /**
+         * Optional short line under the reel.
+         */
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   summary?: string | null;
   content?: {
     root: {
@@ -973,6 +990,23 @@ export interface Post {
     };
     [k: string]: unknown;
   } | null;
+  /**
+   * Paste links to public Instagram reels. They play on the page from Instagram; nothing is uploaded.
+   */
+  reels?:
+    | {
+        url: string;
+        /**
+         * Optional. Shown until the visitor presses play. A small screenshot of the reel works well.
+         */
+        cover?: (number | null) | Media;
+        /**
+         * Optional short line under the reel.
+         */
+        caption?: string | null;
+        id?: string | null;
+      }[]
+    | null;
   publishedDate: string;
   category: 'news' | 'event' | 'story' | 'announcement';
   /**
@@ -1311,6 +1345,14 @@ export interface ProjectsSelect<T extends boolean = true> {
     | T
     | {
         image?: T;
+        id?: T;
+      };
+  reels?:
+    | T
+    | {
+        url?: T;
+        cover?: T;
+        caption?: T;
         id?: T;
       };
   summary?: T;
@@ -1846,6 +1888,14 @@ export interface PostsSelect<T extends boolean = true> {
   excerpt?: T;
   coverImage?: T;
   content?: T;
+  reels?:
+    | T
+    | {
+        url?: T;
+        cover?: T;
+        caption?: T;
+        id?: T;
+      };
   publishedDate?: T;
   category?: T;
   author?: T;
