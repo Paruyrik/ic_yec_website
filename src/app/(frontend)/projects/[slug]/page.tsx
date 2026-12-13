@@ -7,6 +7,7 @@ import { GalleryGrid } from '@/components/projects/GalleryGrid'
 import { PageHero } from '@/components/ui/PageHero'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
 import { PosterFallback } from '@/components/projects/PosterFallback'
+import { DetailPoster } from '@/components/projects/DetailPoster'
 import { ReelsStrip, toReels } from '@/components/reels/ReelsStrip'
 
 function fmt(d: string, opts?: Intl.DateTimeFormatOptions) {
@@ -112,12 +113,7 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         }
         title={title}
         lede={summary ? heroLede(summary) : undefined}
-        aside={coverUrl ? (
-          <div className="detail-poster" style={{ '--poster': `url(${coverUrl})` } as React.CSSProperties}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverUrl} alt={cover?.alt || title} />
-          </div>
-        ) : undefined}
+        aside={coverUrl ? <DetailPoster url={coverUrl} alt={cover?.alt || title} /> : undefined}
       />
 
       <section className="section section--paper" style={{ paddingTop: 56 }}>
