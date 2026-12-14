@@ -69,6 +69,10 @@ type PointGroup = {
 type Popup = { x: number; y: number; w: number; group: PointGroup } | null
 
 const PROJECT_PIN_COLOR = '#F4B740'
+// Active countries are drawn slightly see-through; the legend uses the same value.
+const ACTIVE_ALPHA = 'cc'
+// Pins closer to HQ than this (map units) are nudged away so both stay visible.
+const HQ_CLEARANCE = 16
 const SPOT_MS = 3800
 
 // Timeline of the entrance, in seconds after the map scrolls into view.
@@ -121,6 +125,17 @@ function fitFrame(points: { lat: number; lng: number }[]) {
     scale: Math.round(scale),
     center: [(lngMin + lngMax) / 2, invMercY((yMin + yMax) / 2)] as [number, number],
   }
+}
+
+/** Sideways offset that moves a pin clear of the HQ marker, or [0, 0] if it already is. */
+function nudgeFromHome(home: { lat: number; lng: number }, g: { lat: number; lng: number }, scale: number): [number, number] {
+  const dx = ((g.lng - home.lng) * Math.PI * scale) / 180
+  const dy = -(mercY(g.lat) - mercY(home.lat)) * scale
+  const d = Math.hypot(dx, dy)
+  if (d < 0.5 || d >= HQ_CLEARANCE) return [0, 0]
+  // Sideways only, so it doesn't run into pins further north or south.
+  const side = Math.sqrt(HQ_CLEARANCE ** 2 - dy ** 2)
+  return [(dx < 0 ? -side : side) - dx, 0]
 }
 
 function usePrefersReducedMotion() {
@@ -279,6 +294,13 @@ export function HomeMap({
     [groups, cities],
   )
 
+  // A partner city only gets its own dot (and legend entry) where no project
+  // pin already marks the place.
+  const partnerCities = useMemo(
+    () => displayCities.filter((c) => !c.isHome && !groups.some((g) => distance(c, g) < 0.15)),
+    [displayCities, groups],
+  )
+
   const lastRouteEnd = T_ROUTES + Math.max(0, groups.length - 1) * ROUTE_STAGGER + ROUTE_DRAW
 
   // Start the entrance once the map is on screen.
@@ -379,7 +401,7 @@ export function HomeMap({
                     key={geo.rsmKey}
                     geography={geo}
                     className={`hm-country${isActive ? ' is-active' : ''}${lit ? ' is-lit' : ''}`}
-                    fill={lit ? (hovered ? activeCountryColor : activeCountryColor + 'cc') : inactiveColor}
+                    fill={lit ? (hovered ? activeCountryColor : activeCountryColor + ACTIVE_ALPHA) : inactiveColor}
                     stroke={backgroundColor}
                     strokeWidth={0.6}
                     tabIndex={clickable ? 0 : -1}
@@ -425,8 +447,51 @@ export function HomeMap({
             comets={settled && !reduced}
           />
 
-          {/* Partner and home cities */}
-          {displayCities.map((city, i) => {
+          {/* Project pins: each one lands as its route arrives */}
+          {groups.map((g, i) => {
+            const n = g.projects.length
+            const isSpot = spotGroup === g
+            const [nx, ny] = nudgeFromHome(home, g, frame.scale)
+            const arrive = T_ROUTES + g.order * ROUTE_STAGGER + ROUTE_DRAW * 0.85
+            return (
+              <Marker
+                key={`grp-${g.lat},${g.lng}-${i}`}
+                coordinates={[g.lng, g.lat]}
+                onMouseEnter={(e: React.MouseEvent) => {
+                  const pos = svgPos(e)
+                  if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: n === 1 ? `${g.projects[0].title}, ${g.city}` : `${g.city}: ${n} projects` })
+                  setSpot(i)
+                }}
+                onMouseLeave={() => setTooltip(null)}
+                onClick={(e: React.MouseEvent) => {
+                  const pos = svgPos(e)
+                  if (pos) setPopup({ x: pos.x, y: pos.y, w: pos.w, group: g })
+                  setTooltip(null)
+                }}
+                style={{ cursor: 'pointer' }}
+              >
+                <g className={`hm-pin${isSpot ? ' is-spot' : ''}`} transform={nx || ny ? `translate(${nx.toFixed(1)} ${ny.toFixed(1)})` : undefined}>
+                  <g className="hm-pop" style={{ animationDelay: `${arrive}s` }}>
+                    <circle r={n > 1 ? 7 : 4.5} className="hm-pin__ring" />
+                    <circle r={n > 1 ? 7 : 4.5} fill={PROJECT_PIN_COLOR} stroke="#0f0e1a" strokeWidth={1.2} className="hm-pin__dot" />
+                    {n > 1 ? (
+                      <text textAnchor="middle" dominantBaseline="central" className="hm-pin__count">{n}</text>
+                    ) : (
+                      <circle r={1.6} fill="#0f0e1a" />
+                    )}
+                    {isSpot && (
+                      <text textAnchor="middle" y={n > 1 ? -12 : -10} className="hm-label hm-label--spot">
+                        {g.city}
+                      </text>
+                    )}
+                  </g>
+                </g>
+              </Marker>
+            )
+          })}
+
+          {/* Partner cities and HQ, last so project pins never cover HQ */}
+          {[...partnerCities, home].map((city, i) => {
             const isHovered = hoveredCity === city.city
             const dotColor = city.isHome ? homeCityColor : partnerCityColor
             return (
@@ -451,55 +516,13 @@ export function HomeMap({
                   {(city.isHome || isHovered) && (
                     <text
                       textAnchor="middle"
-                      y={city.isHome ? -12 : -8}
+                      y={city.isHome ? 17 : -8}
                       className={city.isHome ? 'hm-label hm-label--home' : 'hm-label'}
                       style={city.isHome ? { fill: homeCityColor } : undefined}
                     >
                       {city.city}
                     </text>
                   )}
-                </g>
-              </Marker>
-            )
-          })}
-
-          {/* Project pins: each one lands as its route arrives */}
-          {groups.map((g, i) => {
-            const n = g.projects.length
-            const isSpot = spotGroup === g
-            const arrive = T_ROUTES + g.order * ROUTE_STAGGER + ROUTE_DRAW * 0.85
-            return (
-              <Marker
-                key={`grp-${g.lat},${g.lng}-${i}`}
-                coordinates={[g.lng, g.lat]}
-                onMouseEnter={(e: React.MouseEvent) => {
-                  const pos = svgPos(e)
-                  if (pos) setTooltip({ x: pos.x, y: pos.y - 12, w: pos.w, content: n === 1 ? `${g.projects[0].title}, ${g.city}` : `${g.city}: ${n} projects` })
-                  setSpot(i)
-                }}
-                onMouseLeave={() => setTooltip(null)}
-                onClick={(e: React.MouseEvent) => {
-                  const pos = svgPos(e)
-                  if (pos) setPopup({ x: pos.x, y: pos.y, w: pos.w, group: g })
-                  setTooltip(null)
-                }}
-                style={{ cursor: 'pointer' }}
-              >
-                <g className={`hm-pin${isSpot ? ' is-spot' : ''}`}>
-                  <g className="hm-pop" style={{ animationDelay: `${arrive}s` }}>
-                    <circle r={n > 1 ? 7 : 4.5} className="hm-pin__ring" />
-                    <circle r={n > 1 ? 7 : 4.5} fill={PROJECT_PIN_COLOR} stroke="#0f0e1a" strokeWidth={1.2} className="hm-pin__dot" />
-                    {n > 1 ? (
-                      <text textAnchor="middle" dominantBaseline="central" className="hm-pin__count">{n}</text>
-                    ) : (
-                      <circle r={1.6} fill="#0f0e1a" />
-                    )}
-                    {isSpot && (
-                      <text textAnchor="middle" y={n > 1 ? -12 : -10} className="hm-label hm-label--spot">
-                        {g.city}
-                      </text>
-                    )}
-                  </g>
                 </g>
               </Marker>
             )
@@ -575,12 +598,28 @@ export function HomeMap({
           </div>
         )}
 
-        <div className="hm-legend">
-          <div><span style={{ background: activeCountryColor, borderRadius: 2 }} />{legend?.active ?? 'Partner countries'}</div>
-          <div><span style={{ background: homeCityColor }} />{legend?.home ?? 'IC-YEC headquarters'}</div>
-          <div><span style={{ background: partnerCityColor }} />{legend?.city ?? 'Partner cities'}</div>
-          {groups.length > 0 && <div><span style={{ background: PROJECT_PIN_COLOR }} />Project locations</div>}
-        </div>
+        <ul className="hm-legend">
+          <li>
+            <span className="hm-key hm-key--country" style={{ background: `linear-gradient(${activeCountryColor}${ACTIVE_ALPHA}, ${activeCountryColor}${ACTIVE_ALPHA}), ${backgroundColor}` }} />
+            {legend?.active ?? 'Partner countries'}
+          </li>
+          <li>
+            <span className="hm-key hm-key--home" style={{ background: homeCityColor }} />
+            {legend?.home ?? 'IC-YEC headquarters'}
+          </li>
+          {groups.length > 0 && (
+            <li>
+              <span className="hm-key hm-key--pin" style={{ background: PROJECT_PIN_COLOR }} />
+              Project locations{groups.some((g) => g.projects.length > 1) && ' (the number shows how many projects)'}
+            </li>
+          )}
+          {partnerCities.length > 0 && (
+            <li>
+              <span className="hm-key" style={{ background: partnerCityColor }} />
+              {legend?.city ?? 'Partner cities'}
+            </li>
+          )}
+        </ul>
       </div>
     </div>
   )
