@@ -53,6 +53,9 @@ export const PARTNER_TYPES = [
   { value: 'official-representative', label: 'Official representative' },
 ]
 
+/** Partners are active unless someone switched them off. */
+export const isActive = (p: Pick<Partner, 'active'>) => p.active !== false
+
 type List<T> = { docs: T[]; totalDocs: number }
 
 const DAY = 24 * 60 * 60 * 1000

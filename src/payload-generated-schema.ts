@@ -1157,6 +1157,7 @@ export const partners = pgTable(
     id: serial('id').primaryKey(),
     name: varchar('name').notNull(),
     type: enum_partners_type('type').notNull().default('partner'),
+    active: boolean('active').default(true),
     showOnWebsite: boolean('show_on_website').default(false),
     doNotEmail: boolean('do_not_email').default(false),
     website: varchar('website'),

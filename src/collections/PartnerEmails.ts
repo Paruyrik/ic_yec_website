@@ -95,6 +95,7 @@ async function sendOne(req: PayloadRequest): Promise<Response> {
     .findByID({ collection: 'partners', id: partnerId, depth: 0, disableErrors: true })
   const contact = partner?.contacts?.find((c) => c.email.trim().toLowerCase() === email)
   if (!partner || !contact) return fail('This contact is no longer in your partners.', 404)
+  if (partner.active === false) return fail('This partner is not active.', 409)
   if (partner.doNotEmail) return fail('This partner is marked "Do not email".', 409)
 
   const recent = await payload.count({

@@ -85,8 +85,8 @@ export default async function AboutPage() {
 
   const [teamResult, affiliationsResult, partnersResult, settingsResult, projectCountResult] = await Promise.all([
     payload.getCachedCollection<'team-members'>({ collection: 'team-members', limit: 20, sort: 'order', depth: 1 }).catch(() => ({ docs: [] as any[] })),
-    payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { equals: 'official-representative' }, showOnWebsite: { equals: true } }, select: PUBLIC_PARTNER_FIELDS, limit: 10, depth: 1 }).catch(() => ({ docs: [] as any[] })),
-    payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { in: ['partner', 'funder', 'network'] }, showOnWebsite: { equals: true } }, select: PUBLIC_PARTNER_FIELDS, limit: 20, depth: 1 }).catch(() => ({ docs: [] as any[] })),
+    payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { equals: 'official-representative' }, showOnWebsite: { equals: true }, active: { equals: true } }, select: PUBLIC_PARTNER_FIELDS, limit: 10, depth: 1 }).catch(() => ({ docs: [] as any[] })),
+    payload.getCachedCollection<'partners'>({ collection: 'partners', where: { type: { in: ['partner', 'funder', 'network'] }, showOnWebsite: { equals: true }, active: { equals: true } }, select: PUBLIC_PARTNER_FIELDS, limit: 20, depth: 1 }).catch(() => ({ docs: [] as any[] })),
     payload.getCachedGlobal({ slug: 'site-settings' as any }).catch(() => null),
     payload.getCachedCollection<'projects'>({ collection: 'projects', limit: 0, depth: 0 }).catch(() => ({ totalDocs: 0 })),
   ])

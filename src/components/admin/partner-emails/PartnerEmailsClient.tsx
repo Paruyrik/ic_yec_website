@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cleanDesign, designTexts, designUnfilled, fillDesign, PLAIN, type EmailDesign } from '@/lib/emailDesign'
 import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, suggestSignature, type Signature } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
-import { api, loadPartnerData, type PartnerData, type PartnerEmailTemplate } from './api'
+import { api, isActive, loadPartnerData, type PartnerData, type PartnerEmailTemplate } from './api'
 import { DesignEditor } from './DesignEditor'
 import { EmailPreview } from './EmailPreview'
 import { SignatureEditor } from './SignatureEditor'
@@ -65,9 +65,10 @@ const FORMATS = [
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
+/** Everyone who can be written to. Partners that are not active are left out. */
 function toRecipients(partners: PartnerData['partners']): Recipient[] {
   const seen = new Set<string>()
-  return partners.flatMap((p) =>
+  return partners.filter(isActive).flatMap((p) =>
     (p.contacts ?? []).flatMap((c) => {
       const email = c.email.trim().toLowerCase()
       if (seen.has(email)) return []
@@ -383,6 +384,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
 
         <section className="pe-panel" aria-labelledby="pe-who">
           <h2 id="pe-who">Who gets it</h2>
+          <p className="pe-muted">Only active partners are listed. Change who is active in <a href="/admin/collections/partners">Partners</a>.</p>
           <div className="pe-filters">
             <input type="search" aria-label="Search contacts" placeholder="Search name, organisation, email" value={search} onChange={(e) => setSearch(e.target.value)} />
             <select aria-label="Type" value={type} onChange={(e) => setType(e.target.value)}>
@@ -400,7 +402,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
           </div>
 
           {recipients.length === 0 ? (
-            <p className="pe-empty">No contacts yet. Add them in <a href="/admin/collections/partners">Partners</a>.</p>
+            <p className="pe-empty">No active partner has a contact with an email address yet. Add them in <a href="/admin/collections/partners">Partners</a>.</p>
           ) : (
             <>
               <label className="pe-row pe-row--all">

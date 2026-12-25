@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { Document, PartnerEmail } from '@/payload-types'
-import { api, PARTNER_TYPES, type Partner } from '../partner-emails/api'
+import { api, isActive, PARTNER_TYPES, type Partner } from '../partner-emails/api'
 import { startPartnerEmail } from '../partner-emails/handoff'
 import { formatDay, message, norm, NoticeLine, sameSite, SidePanel, type Notice } from './shared'
 
 type Contact = NonNullable<Partner['contacts']>[number]
-type Draft = Pick<Partner, 'name' | 'type' | 'country' | 'website' | 'oid' | 'pifDate' | 'notes' | 'showOnWebsite' | 'doNotEmail'> & { contacts: Contact[] }
+type Draft = Pick<Partner, 'name' | 'type' | 'country' | 'website' | 'oid' | 'pifDate' | 'notes' | 'active' | 'showOnWebsite' | 'doNotEmail'> & { contacts: Contact[] }
 
 const MAX_PIF = 4 * 1024 * 1024 // Vercel refuses larger uploads
 const relId = (v: Partner['pif']) => (v && typeof v === 'object' ? v.id : v)
@@ -21,6 +21,7 @@ function toDraft(p?: Partner): Draft {
     oid: p?.oid ?? '',
     pifDate: p?.pifDate ?? null,
     notes: p?.notes ?? '',
+    active: p?.active ?? true,
     showOnWebsite: p?.showOnWebsite ?? false,
     doNotEmail: p?.doNotEmail ?? false,
     contacts: p?.contacts ?? [],
@@ -112,7 +113,7 @@ export function PartnerPanel({ partner, onClose, onSaved }: Props) {
     if (dirty && !confirm('Leave without saving your changes?')) return
     startPartnerEmail({ partnerIds: [partner!.id], pif: askForPif })
   }
-  const canEmail = Boolean(partner?.contacts?.length && !partner.doNotEmail)
+  const canEmail = Boolean(partner?.contacts?.length && isActive(partner) && !partner.doNotEmail)
 
   return (
     <SidePanel title={partner?.name ?? 'New partner'} onClose={close}>
@@ -180,6 +181,8 @@ export function PartnerPanel({ partner, onClose, onSaved }: Props) {
         <section>
           <h3>Notes and settings</h3>
           <label className="pe-field"><span>Internal notes</span><textarea rows={4} value={draft.notes ?? ''} onChange={(e) => change({ notes: e.target.value })} /></label>
+          <label className="crm-tick"><input type="checkbox" checked={isActive(draft)} onChange={(e) => change({ active: e.target.checked })} />Active partner</label>
+          {!isActive(draft) && <p className="pe-muted">Not emailed and not shown on the website while inactive.</p>}
           <label className="crm-tick"><input type="checkbox" checked={Boolean(draft.showOnWebsite)} onChange={(e) => change({ showOnWebsite: e.target.checked })} />Show on the website</label>
           <label className="crm-tick"><input type="checkbox" checked={Boolean(draft.doNotEmail)} onChange={(e) => change({ doNotEmail: e.target.checked })} />Do not email</label>
         </section>

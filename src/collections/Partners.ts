@@ -18,7 +18,7 @@ export const Partners: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: 'Partnerships',
-    defaultColumns: ['name', 'country', 'type', 'pif', 'showOnWebsite'],
+    defaultColumns: ['name', 'country', 'active', 'type', 'pif', 'showOnWebsite'],
     listSearchableFields: ['name', 'country'],
     description: 'Organisations you work with. Contacts, PIF and notes are private and never shown on the website.',
     components: {
@@ -47,13 +47,23 @@ export const Partners: CollectionConfig = {
       admin: { position: 'sidebar' },
     },
     {
+      name: 'active',
+      type: 'checkbox',
+      label: 'Active partner',
+      defaultValue: true,
+      admin: {
+        position: 'sidebar',
+        description: 'Only active partners can be emailed and shown on the website.',
+      },
+    },
+    {
       name: 'showOnWebsite',
       type: 'checkbox',
       label: 'Show on the website',
       defaultValue: false,
       admin: {
         position: 'sidebar',
-        description: 'Shows the name, logo and website link on the About page.',
+        description: 'Shows the name, logo and website link on the About page, while the partner is active.',
       },
     },
     {
