@@ -118,8 +118,10 @@ export const Registrations: CollectionConfig = {
   ],
   hooks: {
     afterChange: [
-      async ({ doc, previousDoc, operation, req }) => {
+      async ({ doc, previousDoc, operation, req, context }) => {
         if (operation !== 'update') return
+        // Set by /api/bulk-decision, which decides about the email itself
+        if (context.skipDecisionEmail) return
         if (doc.status === previousDoc?.status) return
         if (doc.status !== 'accepted' && doc.status !== 'rejected') return
 
