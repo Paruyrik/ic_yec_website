@@ -1,6 +1,7 @@
 import type { CollectionConfig, PayloadRequest } from 'payload'
 import { sendEmail } from '@/lib/email'
-import { hasUnfilled, cleanSignature, letterHtml, signatureHtml, signatureText } from '@/lib/partnerTemplate'
+import { cleanDesign, designUnfilled, emailHtml, emailText, type EmailDesign } from '@/lib/emailDesign'
+import { cleanSignature, hasUnfilled } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
 
 const isAdmin = ({ req: { user } }: { req: { user: unknown } }) => Boolean(user)
@@ -10,6 +11,7 @@ const DAY = 24 * 60 * 60 * 1000
 type Message = {
   subject: string
   body: string
+  design: EmailDesign
   attachments?: { filename: string; content: Buffer }[]
 }
 
@@ -21,23 +23,25 @@ function readMessage(data: Record<string, unknown>): Message | string {
   const body = typeof data.body === 'string' ? data.body.trim() : ''
   if (!subject || !body) return 'The email needs a subject and a message.'
 
+  const design = cleanDesign(data.design)
+
   const file = data.attachment as { name?: unknown; base64?: unknown } | null | undefined
-  if (!file) return { subject, body }
+  if (!file) return { subject, body, design }
   if (typeof file.name !== 'string' || typeof file.base64 !== 'string') return 'The attachment could not be read.'
   const content = Buffer.from(file.base64, 'base64')
   if (!content.length) return 'The attachment is empty.'
   if (content.length > MAX_ATTACHMENT_BYTES) return 'The attachment is larger than 3 MB.'
-  return { subject, body, attachments: [{ filename: file.name, content }] }
+  return { subject, body, design, attachments: [{ filename: file.name, content }] }
 }
 
-async function deliver({ payload }: PayloadRequest, to: string, { subject, body, attachments }: Message) {
+async function deliver({ payload }: PayloadRequest, to: string, { subject, body, design, attachments }: Message) {
   const signature = cleanSignature(await payload.findGlobal({ slug: 'email-signature', depth: 0 }))
   await sendEmail({
     from: process.env.EMAIL_FROM ?? 'IC-YEC <noreply@ic-yec.org>',
     to,
     subject,
-    html: letterHtml(body) + signatureHtml(signature),
-    text: `${body.trim()}\n\n-- \n${signatureText(signature)}`,
+    html: emailHtml({ body, design, signature }),
+    text: emailText({ body, design, signature }),
     attachments,
   })
 }
@@ -76,7 +80,7 @@ async function sendOne(req: PayloadRequest): Promise<Response> {
   const data = await readJson(req)
   const message = readMessage(data)
   if (typeof message === 'string') return fail(message, 400)
-  if (hasUnfilled(message.subject) || hasUnfilled(message.body)) {
+  if (hasUnfilled(message.subject) || hasUnfilled(message.body) || designUnfilled(message.design)) {
     return fail('Some {{placeholders}} are not filled in.', 400)
   }
 
@@ -112,6 +116,7 @@ async function sendOne(req: PayloadRequest): Promise<Response> {
     to: email,
     subject: message.subject,
     body: message.body,
+    design: message.design.style === 'designed' ? message.design : null,
     attachmentName: message.attachments?.[0]?.filename ?? null,
     status: 'sending' as const,
     error: null,
@@ -177,6 +182,7 @@ export const PartnerEmails: CollectionConfig = {
     { name: 'organisation', type: 'text' },
     { name: 'subject', type: 'text', required: true },
     { name: 'body', type: 'textarea', label: 'Message', required: true },
+    { name: 'design', type: 'json', admin: { hidden: true } },
     { name: 'attachmentName', type: 'text', label: 'Attachment' },
     {
       name: 'status',

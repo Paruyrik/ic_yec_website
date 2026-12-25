@@ -1119,7 +1119,7 @@ export interface PartnerApplication {
   createdAt: string;
 }
 /**
- * Ready texts for the Email partners page.
+ * Ready emails for the Email partners page. You can also change and save them there, with a preview.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "partner-email-templates".
@@ -1129,9 +1129,27 @@ export interface PartnerEmailTemplate {
   name: string;
   subject: string;
   /**
-   * Filled in from each partner: {{firstName}}, {{lastName}}, {{organisation}}, {{country}}, {{role}}. Any other name you invent, such as {{project}} or {{deadline}}, becomes a box to fill in before sending.
+   * Filled in from each partner: {{firstName}}, {{lastName}}, {{organisation}}, {{country}}, {{role}}. Any other name you invent, such as {{project}} or {{deadline}}, becomes a box to fill in before sending. For **bold** use two stars, for a list start lines with "- ", for a small heading start with "## ".
    */
   body: string;
+  design: {
+    style: 'plain' | 'designed';
+    headline?: string | null;
+    picture?:
+      | ('none' | 'fireworks' | 'routes' | 'rings' | 'documents' | 'calendar' | 'heart' | 'people' | 'own')
+      | null;
+    imageUrl?: string | null;
+    /**
+     * For example #3D3785.
+     */
+    color?: string | null;
+    /**
+     * One per line, like Where: Yerevan.
+     */
+    details?: string | null;
+    buttonLabel?: string | null;
+    buttonLink?: string | null;
+  };
   updatedAt: string;
   createdAt: string;
 }
@@ -1148,6 +1166,15 @@ export interface PartnerEmail {
   organisation?: string | null;
   subject: string;
   body: string;
+  design?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   attachmentName?: string | null;
   status: 'sending' | 'sent' | 'failed';
   error?: string | null;
@@ -2051,6 +2078,18 @@ export interface PartnerEmailTemplatesSelect<T extends boolean = true> {
   name?: T;
   subject?: T;
   body?: T;
+  design?:
+    | T
+    | {
+        style?: T;
+        headline?: T;
+        picture?: T;
+        imageUrl?: T;
+        color?: T;
+        details?: T;
+        buttonLabel?: T;
+        buttonLink?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2064,6 +2103,7 @@ export interface PartnerEmailsSelect<T extends boolean = true> {
   organisation?: T;
   subject?: T;
   body?: T;
+  design?: T;
   attachmentName?: T;
   status?: T;
   error?: T;

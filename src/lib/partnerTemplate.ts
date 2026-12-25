@@ -24,22 +24,57 @@ export function hasUnfilled(text: string): boolean {
   return /\{\{|\}\}/.test(text)
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
-/** Plain letter HTML, so it reads like an email someone typed and not like a newsletter. */
-export function letterHtml(body: string): string {
-  const paragraphs = body.trim().split(/\n{2,}/).map((p) => {
-    const html = escapeHtml(p)
-      .replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, (url) => `<a href="${url}">${url}</a>`)
-      .replace(/\n/g, '<br>')
-    return `<p style="margin:0 0 14px">${html}</p>`
-  })
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222">${paragraphs.join('')}</div>`
+const ADDRESS = /\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)|https?:\/\/[^\s<]*[^\s<.,;:!?)]/g
+
+/** One paragraph's text: **bold**, [text](https://link) and bare addresses. */
+function inlineHtml(text: string, link: string): string {
+  const bold = (s: string) => escapeHtml(s).replace(/\*\*(?=\S)([^\n]+?)\*\*/g, '<strong>$1</strong>')
+  let out = ''
+  let from = 0
+  // Links are taken out first, so nothing inside an address is read as formatting
+  for (const m of text.matchAll(ADDRESS)) {
+    const url = escapeHtml(m[2] ?? m[0])
+    out += `${bold(text.slice(from, m.index))}<a href="${url}" style="color:${link}">${m[1] ? bold(m[1]) : url}</a>`
+    from = m.index + m[0].length
+  }
+  return out + bold(text.slice(from))
 }
 
-const SITE = 'https://ic-yec.com'
+const BULLET = /^\s*[-•]\s+/
+
+/** The message. A blank line starts a paragraph, "- " a list item and "## " a small heading. */
+export function letterHtml(body: string, { size = 14, color = '#222', link = '#3d3785' } = {}): string {
+  const html = body.trim().split(/\n{2,}/).flatMap((block) => {
+    // Lines of the same kind stay together, so a list may follow a sentence directly
+    const groups: { kind: 'text' | 'list' | 'heading'; lines: string[] }[] = []
+    for (const line of block.split('\n')) {
+      const kind = BULLET.test(line) ? 'list' : /^##\s+\S/.test(line) ? 'heading' : 'text'
+      const last = groups.at(-1)
+      if (last?.kind === kind && kind !== 'heading') last.lines.push(line)
+      else groups.push({ kind, lines: [line] })
+    }
+    return groups.map(({ kind, lines }) => {
+      if (kind === 'heading') return `<p style="margin:22px 0 8px;font-size:${size + 3}px;font-weight:bold">${inlineHtml(lines[0]!.replace(/^##\s+/, ''), link)}</p>`
+      if (kind === 'list') return `<ul style="margin:0 0 14px;padding:0 0 0 22px">${lines.map((l) => `<li style="margin:0 0 6px">${inlineHtml(l.replace(BULLET, ''), link)}</li>`).join('')}</ul>`
+      return `<p style="margin:0 0 14px">${lines.map((l) => inlineHtml(l, link)).join('<br>')}</p>`
+    })
+  }).join('')
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:${size}px;line-height:1.6;color:${color}">${html}</div>`
+}
+
+/** The message without its formatting marks. */
+export function letterText(body: string): string {
+  return body.trim()
+    .replace(/\[([^\]\n]+)\]\(((?:https?:\/\/|mailto:)[^\s)]+)\)/g, '$1 ($2)')
+    .replace(/\*\*(?=\S)([^\n]+?)\*\*/g, '$1')
+    .replace(/^##\s+/gm, '')
+}
+
+export const SITE = 'https://ic-yec.com'
 
 export type Signature = Record<
   'name' | 'role' | 'organisation' | 'phone' | 'email' | 'website' | 'instagram' | 'facebook' | 'linkedin',
@@ -64,7 +99,18 @@ export function cleanSignature(saved: { [K in keyof Signature]?: string | null }
   return Object.fromEntries(keys.map((k) => [k, saved[k]?.trim() ?? ''])) as Signature
 }
 
-const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`)
+/** A signature without a name, filled in from who is writing and their team member record. */
+export function suggestSignature(saved: Signature, sender: string, team: { name: string; role?: string | null }[]): Signature {
+  const who = sender.trim()
+  if (saved.name || !who) return saved
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
+  const matches = team.filter((m) => same(m.name.trim(), who) || same(m.name.trim().split(/\s+/)[0]!, who))
+  // Two people with the same first name: better no guess than the wrong person
+  const member = matches.length === 1 ? matches[0] : undefined
+  return { ...saved, name: member?.name.trim() ?? who, role: saved.role || (member?.role?.trim() ?? '') }
+}
+
+export const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`)
 const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 const link = (href: string, text: string) =>
   `<a href="${escapeHtml(href)}" style="color:#7670c8;text-decoration:none">${escapeHtml(text)}</a>`
@@ -101,7 +147,7 @@ export function signatureHtml(s: Signature, logo = `${SITE}/email/ic-yec-logo.gi
   const text = above ? above + line + organisation : organisation + line
   return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px"><tr>
 <td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}"><img src="${logo}" width="96" height="96" alt="IC-YEC" border="0" style="display:block;width:96px;height:96px"></a></td>
-<td valign="middle" style="padding:0">${text}${contact}${social}</td></tr></table>`
+<td valign="middle" style="padding:0;word-break:break-word">${text}${contact}${social}</td></tr></table>`
 }
 
 /** The same signature for the plain-text part of the email. */
