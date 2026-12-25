@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cleanSignature, type Signature } from '@/lib/partnerTemplate'
 import { api } from './api'
 
@@ -19,14 +19,19 @@ const FIELDS: { name: keyof Signature; label: string; type?: string }[] = [
 type Props = {
   saved: Signature
   draft: Signature
+  team: { id: number; name: string; role?: string | null }[]
+  /** The draft was filled in automatically and nobody has saved it yet */
+  suggested: boolean
   disabled: boolean
   onChange: (next: Signature) => void
   onSaved: (next: Signature) => void
 }
 
-export function SignatureEditor({ saved, draft, disabled, onChange, onSaved }: Props) {
+export function SignatureEditor({ saved, draft, team, suggested, disabled, onChange, onSaved }: Props) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ text: string; failed?: boolean } | null>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => { if (suggested) setOpen(true) }, [suggested])
   const changed = FIELDS.some(({ name }) => draft[name] !== saved[name])
 
   async function save(e: React.FormEvent) {
@@ -44,11 +49,29 @@ export function SignatureEditor({ saved, draft, disabled, onChange, onSaved }: P
   }
 
   return (
-    <details className="pe-panel pe-add">
+    <details className="pe-panel pe-add" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Signature</summary>
       <p>Shown under every partner email. Leave a field empty to hide it.</p>
+      {suggested && <p className="pe-warn">Filled in for you. Check it, add what is missing, such as the phone, and save.</p>}
       <form onSubmit={save}>
         <fieldset disabled={disabled || busy}>
+          {team.length > 0 && (
+            <label className="pe-field">
+              <span>Fill in from the team</span>
+              <select
+                value={team.find((m) => m.name.trim() === draft.name)?.id ?? ''}
+                onChange={(e) => {
+                  const member = team.find((m) => String(m.id) === e.target.value)
+                  // The phone belongs to the person before, so it is not kept
+                  if (member) onChange({ ...draft, name: member.name.trim(), role: member.role?.trim() ?? '', phone: draft.name === member.name.trim() ? draft.phone : '' })
+                  setMessage(null)
+                }}
+              >
+                <option value="">Choose a person…</option>
+                {team.map((m) => <option key={m.id} value={m.id}>{m.name}{m.role ? `, ${m.role}` : ''}</option>)}
+              </select>
+            </label>
+          )}
           <div className="pe-signature-fields">
             {FIELDS.map(({ name, label, type = 'text' }) => (
               <label key={name} className="pe-field">

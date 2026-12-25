@@ -1,9 +1,12 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, signatureHtml, type Signature } from '@/lib/partnerTemplate'
+import { cleanDesign, designTexts, designUnfilled, fillDesign, PLAIN, type EmailDesign } from '@/lib/emailDesign'
+import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, suggestSignature, type Signature } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
-import { api, loadPartnerData, type PartnerData } from './api'
+import { api, loadPartnerData, type PartnerData, type PartnerEmailTemplate } from './api'
+import { DesignEditor } from './DesignEditor'
+import { EmailPreview } from './EmailPreview'
 import { SignatureEditor } from './SignatureEditor'
 import { takePartnerEmailStart } from './handoff'
 import './partner-emails.css'
@@ -17,6 +20,7 @@ type Recipient = {
   values: Record<(typeof PARTNER_PLACEHOLDERS)[number], string>
 }
 type Text = { subject: string; body: string }
+type Message = Text & { design: EmailDesign }
 type Result = { state: 'sending' | 'sent' | 'failed'; error?: string }
 type Attachment = { name: string; base64: string }
 
@@ -26,6 +30,7 @@ const PLACEHOLDER_LABELS: Record<string, string> = {
   organisation: 'Organisation',
   country: 'Country',
   role: 'Role',
+  meetingLink: 'Meeting link',
   senderName: 'Your name',
 }
 
@@ -48,6 +53,14 @@ function labelFor(name: string) {
   const words = name.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
+
+/** Buttons above the message. Each puts its marks around the selected text. */
+const FORMATS = [
+  { label: 'Bold', before: '**', after: '**', sample: 'important' },
+  { label: 'Heading', before: '\n## ', after: '\n', sample: 'Heading' },
+  { label: 'List', before: '\n- ', after: '\n', sample: 'First point' },
+  { label: 'Link', before: '[', after: '](https://)', sample: 'link text' },
+]
 
 const people = (n: number) => (n === 1 ? '1 person' : `${n} people`)
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -99,11 +112,16 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
 
   // What
   const [text, setText] = useState<Text>({ subject: '', body: '' })
-  const [shared, setShared] = useState<Record<string, string>>({})
+  const [design, setDesign] = useState<EmailDesign>(PLAIN)
+  // The template the text came from, so changes can be saved back to it
+  const [template, setTemplate] = useState<PartnerEmailTemplate | null>(null)
+  const [newName, setNewName] = useState<string | null>(null)
+  const [saved, setSaved] = useState<{ busy?: boolean; message?: string; failed?: boolean }>({})
+  const [typed, setTyped] = useState<Record<string, string>>({})
   const [overrides, setOverrides] = useState<Record<string, Text>>({})
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [fileError, setFileError] = useState('')
-  // Unsaved signature changes; null while the saved one is shown
+  // The signature as edited here; null until something is changed
   const [signatureDraft, setSignatureDraft] = useState<Signature | null>(null)
   const [previewIndex, setPreviewIndex] = useState(0)
   const [editing, setEditing] = useState(false)
@@ -130,7 +148,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
   useEffect(() => {
     void load()
     const name = localStorage.getItem(SENDER_KEY)
-    if (name) setShared((s) => ({ senderName: name, ...s }))
+    if (name) setTyped((s) => ({ senderName: name, ...s }))
   }, [load])
 
   useEffect(() => {
@@ -139,6 +157,9 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [sending])
+
+  // Without a name typed here, emails are signed with the name from the signature
+  const shared: Record<string, string> = { senderName: data?.signature.name ?? '', ...typed }
 
   const recipients = useMemo(() => toRecipients(data?.partners ?? []), [data])
   const countries = useMemo(
@@ -156,19 +177,18 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
   const selectable = visible.filter((r) => !r.doNotEmail)
   const chosen = recipients.filter((r) => selected.has(r.email) && !r.doNotEmail)
 
-  const placeholders = findPlaceholders(text.subject, text.body)
+  const placeholders = findPlaceholders(text.subject, ...designTexts(design), text.body)
   const isPartnerField = (name: string) => (PARTNER_PLACEHOLDERS as readonly string[]).includes(name)
   const sharedFields = placeholders.filter((name) => !isPartnerField(name))
 
-  function messageFor(r: Recipient): Text {
-    const own = overrides[r.email]
-    if (own) return own
+  function messageFor(r: Recipient): Message {
     const values = { ...shared, ...r.values }
-    return { subject: fillTemplate(text.subject, values), body: fillTemplate(text.body, values) }
+    const own = overrides[r.email] ?? { subject: fillTemplate(text.subject, values), body: fillTemplate(text.body, values) }
+    return { ...own, design: fillDesign(design, values) }
   }
   const incomplete = (r: Recipient) => {
     const m = messageFor(r)
-    return !m.subject.trim() || !m.body.trim() || hasUnfilled(m.subject) || hasUnfilled(m.body)
+    return !m.subject.trim() || !m.body.trim() || hasUnfilled(m.subject) || hasUnfilled(m.body) || designUnfilled(m.design)
   }
 
   const waiting = chosen.filter((r) => results[r.email]?.state !== 'sent')
@@ -182,12 +202,27 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
     return last && Date.now() - new Date(last.sentAt).getTime() < RECENT_MS
   })
 
-  const signature = signatureDraft ?? data?.signature
-  const unsavedSignature = signatureDraft !== null && JSON.stringify(signatureDraft) !== JSON.stringify(data?.signature)
+  const signature = signatureDraft ?? (data && suggestSignature(data.signature, typed.senderName ?? '', data.team))
+  const unsavedSignature = JSON.stringify(signature) !== JSON.stringify(data?.signature)
+  const suggested = signatureDraft === null && unsavedSignature
 
   const index = Math.min(previewIndex, Math.max(0, chosen.length - 1))
   const current = chosen[index]
   const preview = current ? messageFor(current) : null
+  // With nobody selected yet, the names stay visible as {{firstName}}
+  const shown: Message = preview ?? {
+    subject: fillTemplate(text.subject, shared), body: fillTemplate(text.body, shared), design: fillDesign(design, shared),
+  }
+  const templateChanged = template !== null && (
+    template.subject !== text.subject || template.body !== text.body || JSON.stringify(cleanDesign(template.design)) !== JSON.stringify(cleanDesign(design))
+  )
+  const useTemplate = useCallback((t: PartnerEmailTemplate) => {
+    setText({ subject: t.subject, body: t.body })
+    setDesign(cleanDesign(t.design))
+    setTemplate(t)
+    setNewName(null)
+    setSaved({})
+  }, [])
 
   // Coming from the Partners screen, with people already picked there
   useEffect(() => {
@@ -195,9 +230,9 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
     const start = takePartnerEmailStart()
     if (!start) return
     setSelected(new Set(recipients.filter((r) => start.partnerIds.includes(r.partnerId) && !r.doNotEmail).map((r) => r.email)))
-    const template = start.pif && data.templates.find((t) => /\bpif\b/i.test(t.name))
-    if (template) setText({ subject: template.subject, body: template.body })
-  }, [data, recipients])
+    const pifTemplate = start.pif && data.templates.find((t) => /\bpif\b/i.test(t.name))
+    if (pifTemplate) useTemplate(pifTemplate)
+  }, [data, recipients, useTemplate])
 
   function toggle(email: string) {
     setSelected((prev) => {
@@ -218,28 +253,47 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
   function pickTemplate(id: string) {
     const t = data?.templates.find((x) => String(x.id) === id)
     if (!t) return
-    const hasText = text.subject || text.body || Object.keys(overrides).length
-    const untouched = data?.templates.some((x) => x.subject === text.subject && x.body === text.body)
-    if (hasText && (!untouched || Object.keys(overrides).length) && !confirm('Replace the text you have written?')) return
-    setText({ subject: t.subject, body: t.body })
+    const changed = template ? templateChanged : text.subject || text.body || design.style === 'designed'
+    if ((changed || Object.keys(overrides).length) && !confirm('Replace the email you have written?')) return
+    useTemplate(t)
     setOverrides({})
     setEditing(false)
   }
 
-  function insert(name: string) {
+  /** Puts text around the selection in the message, or a sample when nothing is selected. */
+  function wrap(before: string, after = '', sample = '') {
     const el = bodyRef.current
     if (!el) return
-    const token = `{{${name}}}`
-    const at = el.selectionStart
-    setText((t) => ({ ...t, body: t.body.slice(0, at) + token + t.body.slice(el.selectionEnd) }))
+    const { selectionStart: from, selectionEnd: to, value } = el
+    const inside = value.slice(from, to) || sample
+    // A mark that needs its own line does not add a second line break
+    const lead = before.startsWith('\n') && (from === 0 || value[from - 1] === '\n') ? before.slice(1) : before
+    const tail = after === '\n' && (to === value.length || value[to] === '\n') ? '' : after
+    setText((t) => ({ ...t, body: value.slice(0, from) + lead + inside + tail + value.slice(to) }))
     requestAnimationFrame(() => {
       el.focus()
-      el.setSelectionRange(at + token.length, at + token.length)
+      el.setSelectionRange(from + lead.length, from + lead.length + inside.length)
     })
   }
 
+  async function saveTemplate(name?: string) {
+    setSaved({ busy: true })
+    const content = { ...text, design: cleanDesign(design) }
+    try {
+      const { doc } = name
+        ? await api<{ doc: PartnerEmailTemplate }>('/partner-email-templates', 'POST', { name, ...content })
+        : await api<{ doc: PartnerEmailTemplate }>(`/partner-email-templates/${template!.id}`, 'PATCH', content)
+      setTemplate(doc)
+      setNewName(null)
+      setData((d) => d && { ...d, templates: name ? [...d.templates, doc] : d.templates.map((t) => (t.id === doc.id ? doc : t)) })
+      setSaved({ message: `Template “${doc.name}” saved.` })
+    } catch (err) {
+      setSaved({ message: `The template was not saved. ${(err as Error).message}`, failed: true })
+    }
+  }
+
   function setSharedValue(name: string, value: string) {
-    setShared((s) => ({ ...s, [name]: value }))
+    setTyped((s) => ({ ...s, [name]: value }))
     if (name === 'senderName') localStorage.setItem(SENDER_KEY, value)
   }
 
@@ -300,6 +354,10 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
     setOverrides({})
     setSelected(new Set())
     setText({ subject: '', body: '' })
+    setDesign(PLAIN)
+    setTemplate(null)
+    setNewName(null)
+    setSaved({})
     setAttachment(null)
     if (fileRef.current) fileRef.current.value = ''
     setTest({})
@@ -323,8 +381,6 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
         <p>Write once. Everyone gets their own email, addressed to them by name.</p>
       </header>
 
-
-      <div className="pe-columns">
         <section className="pe-panel" aria-labelledby="pe-who">
           <h2 id="pe-who">Who gets it</h2>
           <div className="pe-filters">
@@ -385,22 +441,32 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
           )}
         </section>
 
+      <div className="pe-columns">
+        <div>
         <section className="pe-panel" aria-labelledby="pe-what">
           <h2 id="pe-what">What it says</h2>
           <fieldset disabled={sending}>
             <label className="pe-field">
               <span>Start from a template</span>
-              <select value="" onChange={(e) => pickTemplate(e.target.value)}>
+              <select value={template?.id ?? ''} onChange={(e) => pickTemplate(e.target.value)}>
                 <option value="">Choose…</option>
                 {data.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
             </label>
-            <a className="pe-small" href="/admin/collections/partner-email-templates">Edit templates</a>
+            <a className="pe-small" href="/admin/collections/partner-email-templates">Rename or delete templates</a>
+
+            <DesignEditor key={template?.id} design={design} onChange={setDesign} />
 
             <label className="pe-field">
               <span>Subject</span>
               <input type="text" value={text.subject} onChange={(e) => setText({ ...text, subject: e.target.value })} />
             </label>
+            <div className="pe-tokens pe-tokens--format">
+              <span>Format</span>
+              {FORMATS.map((f) => (
+                <button key={f.label} type="button" className="pe-btn pe-btn--small" onClick={() => wrap(f.before, f.after, f.sample)}>{f.label}</button>
+              ))}
+            </div>
             <label className="pe-field">
               <span>Message</span>
               <textarea ref={bodyRef} rows={14} value={text.body} onChange={(e) => setText({ ...text, body: e.target.value })} />
@@ -408,7 +474,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
             <div className="pe-tokens">
               <span>Insert</span>
               {PARTNER_PLACEHOLDERS.map((name) => (
-                <button key={name} type="button" className="pe-btn pe-btn--small" onClick={() => insert(name)}>{labelFor(name)}</button>
+                <button key={name} type="button" className="pe-btn pe-btn--small" onClick={() => wrap(`{{${name}}}`)}>{labelFor(name)}</button>
               ))}
             </div>
 
@@ -435,25 +501,53 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
               <input ref={fileRef} type="file" onChange={(e) => pickFile(e.target.files?.[0])} />
             </label>
             {fileError && <p className="pe-error" role="alert">{fileError}</p>}
+
+            <div className="pe-save">
+              <div className="pe-actions">
+                {templateChanged && (
+                  <button type="button" className="pe-btn" disabled={saved.busy || !text.subject.trim() || !text.body.trim()} onClick={() => saveTemplate()}>
+                    Save changes to “{template.name}”
+                  </button>
+                )}
+                {newName === null && (
+                  <button type="button" className="pe-btn" disabled={saved.busy || !text.subject.trim() || !text.body.trim()} onClick={() => setNewName('')}>
+                    Save as a new template
+                  </button>
+                )}
+              </div>
+              {newName !== null && (
+                <form className="pe-actions" onSubmit={(e) => { e.preventDefault(); if (newName.trim()) void saveTemplate(newName.trim()) }}>
+                  <input type="text" aria-label="Name of the new template" placeholder="Name of the new template" value={newName} onChange={(e) => setNewName(e.target.value)} />
+                  <button type="submit" className="pe-btn pe-btn--primary" disabled={saved.busy || !newName.trim()}>Save</button>
+                  <button type="button" className="pe-btn" onClick={() => setNewName(null)}>Cancel</button>
+                </form>
+              )}
+              {saved.message && <p className={saved.failed ? 'pe-error' : 'pe-ok'} role="status">{saved.message}</p>}
+            </div>
           </fieldset>
         </section>
-      </div>
 
       <SignatureEditor
         saved={data.signature}
         draft={signature}
         disabled={sending}
-        onChange={(next) => setSignatureDraft(next === data.signature ? null : next)}
+        team={data.team}
+        suggested={suggested}
+        onChange={setSignatureDraft}
         onSaved={(next) => {
           setData((d) => d && { ...d, signature: next })
           setSignatureDraft(null)
         }}
       />
+        </div>
 
-      <section className="pe-panel" aria-labelledby="pe-check">
+      <section className="pe-panel pe-check" aria-labelledby="pe-check">
         <h2 id="pe-check">Check and send</h2>
         {!current || !preview ? (
-          <p className="pe-empty">Select at least one person to see their email.</p>
+          <>
+            <EmailPreview {...shown} signature={signature} />
+            <p className="pe-muted">Select who gets it to see their names filled in.</p>
+          </>
         ) : (
           <>
             <div className="pe-pager">
@@ -466,20 +560,18 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
               <div className="pe-letter">
                 <label className="pe-field">
                   <span>Subject for {current.values.firstName}</span>
-                  <input type="text" value={preview.subject} onChange={(e) => setOverrides({ ...overrides, [current.email]: { ...preview, subject: e.target.value } })} />
+                  <input type="text" value={preview.subject} onChange={(e) => setOverrides({ ...overrides, [current.email]: { subject: e.target.value, body: preview.body } })} />
                 </label>
                 <label className="pe-field">
                   <span>Message for {current.values.firstName}</span>
-                  <textarea rows={14} value={preview.body} onChange={(e) => setOverrides({ ...overrides, [current.email]: { ...preview, body: e.target.value } })} />
+                  <textarea rows={14} value={preview.body} onChange={(e) => setOverrides({ ...overrides, [current.email]: { subject: preview.subject, body: e.target.value } })} />
                 </label>
               </div>
             ) : (
-              <div className="pe-letter">
-                <p className="pe-letter__subject">{preview.subject || 'No subject yet'}</p>
-                <div className="pe-letter__body">{preview.body || 'No message yet'}</div>
-                <div className="pe-letter__signature" dangerouslySetInnerHTML={{ __html: signatureHtml(signature, '/email/ic-yec-logo.gif') }} />
+              <>
+                <EmailPreview {...preview} signature={signature} />
                 {attachment && <p className="pe-muted">Attached: {attachment.name}</p>}
-              </div>
+              </>
             )}
             <div className="pe-actions">
               <button type="button" className="pe-btn" disabled={sending || results[current.email]?.state === 'sent'} onClick={() => setEditing(!editing)}>
@@ -505,7 +597,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
                 {people(blocked.length)} cannot be emailed yet, because something is empty or still shows as {'{{…}}'}: {blocked.slice(0, 5).map((r) => `${r.values.firstName} (${r.values.organisation})`).join(', ')}{blocked.length > 5 && ` and ${blocked.length - 5} more`}.
               </p>
             )}
-            {unsavedSignature && <p className="pe-warn">Save or undo your signature changes before sending.</p>}
+            {unsavedSignature && <p className="pe-warn">{suggested ? 'Your signature was filled in for you. Check it and save it before sending.' : 'Save or undo your signature changes before sending.'}</p>}
             {waiting.length > left && (
               <p className="pe-warn">You can send {left} more partner emails in the next 24 hours. Gmail limits how many go out per day.</p>
             )}
@@ -534,6 +626,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
           </p>
         )}
       </section>
+      </div>
 
       <dialog ref={dialogRef} className="pe-dialog" aria-labelledby="pe-dialog-title">
         <h2 id="pe-dialog-title">Send to {people(waiting.length)}?</h2>

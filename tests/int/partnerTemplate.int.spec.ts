@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSignature, DEFAULT_SIGNATURE, fillTemplate, findPlaceholders, hasUnfilled, letterHtml, parseContactList, signatureHtml, signatureText } from '@/lib/partnerTemplate'
+import { cleanSignature, DEFAULT_SIGNATURE, fillTemplate, findPlaceholders, hasUnfilled, letterHtml, parseContactList, signatureHtml, signatureText, suggestSignature } from '@/lib/partnerTemplate'
 
 describe('partner email templates', () => {
   it('fills in known values and leaves empty ones visible', () => {
@@ -19,7 +19,7 @@ describe('partner email templates', () => {
   it('escapes HTML and links addresses without the final full stop', () => {
     const html = letterHtml('Hi <b>\n\nSee https://ic-yec.com/a?b=1&c=2.')
     expect(html).toContain('Hi &lt;b&gt;')
-    expect(html).toContain('<a href="https://ic-yec.com/a?b=1&amp;c=2">https://ic-yec.com/a?b=1&amp;c=2</a>.')
+    expect(html).toContain('<a href="https://ic-yec.com/a?b=1&amp;c=2" style="color:#3d3785">https://ic-yec.com/a?b=1&amp;c=2</a>.')
   })
 })
 
@@ -47,6 +47,15 @@ describe('email signature', () => {
     expect(html).toContain('Instagram')
     expect(html).not.toContain('Facebook')
     expect(signatureText(s)).toContain('+39 000')
+  })
+
+  it('fills in an empty name from the sender and the team', () => {
+    const team = [{ name: 'Anna Rossi', role: 'President' }, { name: 'Bo Li' }, { name: 'Bo Ek' }]
+    expect(suggestSignature(DEFAULT_SIGNATURE, 'anna', team)).toMatchObject({ name: 'Anna Rossi', role: 'President' })
+    expect(suggestSignature(DEFAULT_SIGNATURE, 'Bo', team)).toMatchObject({ name: 'Bo', role: '' })
+    expect(suggestSignature(DEFAULT_SIGNATURE, '', team)).toBe(DEFAULT_SIGNATURE)
+    const saved = { ...DEFAULT_SIGNATURE, name: 'Cy' }
+    expect(suggestSignature(saved, 'Anna', team)).toBe(saved)
   })
 
   it('escapes text and only makes web links', () => {
