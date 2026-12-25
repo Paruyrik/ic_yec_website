@@ -39,6 +39,27 @@ export function letterHtml(body: string): string {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#222">${paragraphs.join('')}</div>`
 }
 
+const SITE = 'https://ic-yec.com'
+const link = (href: string, text: string) => `<a href="${href}" style="color:#7670c8;text-decoration:none">${text}</a>`
+
+/**
+ * Closes every partner email. The sender's name is already in the letter.
+ * Tables and inline styles only, because Outlook ignores most other layout.
+ * docs/email-signature.html has the same design for Gmail.
+ */
+export function signatureHtml(logo = `${SITE}/email/ic-yec-logo.gif`): string {
+  return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px"><tr>
+<td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}"><img src="${logo}" width="96" height="96" alt="IC-YEC" border="0" style="display:block;width:96px;height:96px"></a></td>
+<td valign="middle" style="padding:0">
+<div style="font-weight:bold">International Center for Youth Empowerment Cooperation</div>
+<table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" style="border-collapse:collapse;margin:7px 0"><tr><td height="4" bgcolor="#ff9c94" style="height:4px;line-height:4px;font-size:1px;background:#ff9c94">&nbsp;</td></tr></table>
+<div>${link(SITE, 'ic-yec.com')} &nbsp; ${link('mailto:projects.icyec@gmail.com', 'projects.icyec@gmail.com')}</div>
+<div>${link('https://www.instagram.com/ic.yec/', 'Instagram')} &nbsp; ${link('https://www.facebook.com/p/IC-YEC-100079584873064/', 'Facebook')} &nbsp; ${link('https://www.linkedin.com/company/ic-yec/', 'LinkedIn')}</div>
+</td></tr></table>`
+}
+
+export const SIGNATURE_TEXT = `International Center for Youth Empowerment Cooperation\n${SITE}`
+
 export type ContactRow = {
   organisation: string
   firstName: string

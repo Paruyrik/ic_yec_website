@@ -1,6 +1,6 @@
 import type { CollectionConfig, PayloadRequest } from 'payload'
 import { sendEmail } from '@/lib/email'
-import { hasUnfilled, letterHtml } from '@/lib/partnerTemplate'
+import { hasUnfilled, letterHtml, SIGNATURE_TEXT, signatureHtml } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
 
 const isAdmin = ({ req: { user } }: { req: { user: unknown } }) => Boolean(user)
@@ -35,8 +35,8 @@ async function deliver(to: string, { subject, body, attachments }: Message) {
     from: process.env.EMAIL_FROM ?? 'IC-YEC <noreply@ic-yec.org>',
     to,
     subject,
-    html: letterHtml(body),
-    text: body,
+    html: letterHtml(body) + signatureHtml(),
+    text: `${body.trim()}\n\n-- \n${SIGNATURE_TEXT}`,
     attachments,
   })
 }
