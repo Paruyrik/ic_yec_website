@@ -46,8 +46,9 @@ const link = (href: string, text: string) => `<a href="${href}" style="color:#76
  * Closes every partner email. The sender's name is already in the letter.
  * Tables and inline styles only, because Outlook ignores most other layout.
  * docs/email-signature.html has the same design for Gmail.
+ * Raise ?v= when the logo file changes: Gmail keeps its own copy of each address.
  */
-export function signatureHtml(logo = `${SITE}/email/ic-yec-logo.gif`): string {
+export function signatureHtml(logo = `${SITE}/email/ic-yec-logo.gif?v=3`): string {
   return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px"><tr>
 <td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}"><img src="${logo}" width="96" height="96" alt="IC-YEC" border="0" style="display:block;width:96px;height:96px"></a></td>
 <td valign="middle" style="padding:0">
