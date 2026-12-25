@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import type { Where } from 'payload'
+import { createLocalReq } from 'payload'
+import type { PayloadRequest, Where } from 'payload'
 import { requireUser } from '@/lib/requireUser'
 import JSZip from 'jszip'
 
@@ -15,10 +16,29 @@ function toCSV(rows: Record<string, unknown>[]): string {
   ].join('\n')
 }
 
+// ── Private files ─────────────────────────────────────────────────────────────
+
+/**
+ * Reads a file from the private `documents` collection through its storage
+ * handler, in-process. Fetching /api/documents/file/... from the server gets a
+ * 403, since that request has no login cookie, and forwarding the cookie could
+ * leak it to another host. This skips access control: check the login first.
+ */
+async function readDocument(req: PayloadRequest, doc: { id: string | number; filename: string }) {
+  const { handlers = [] } = req.payload.collections.documents.config.upload
+  for (const handler of handlers) {
+    const res = await handler(req, { doc, params: { collection: 'documents', filename: doc.filename } })
+    if (!res) continue
+    if (!res.ok) throw new Error(`File storage answered ${res.status}`)
+    return res.arrayBuffer()
+  }
+  throw new Error('No storage handler returned the file')
+}
+
 // ── Route ────────────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
-  const { payload, denied } = await requireUser(req)
+  const { payload, user, denied } = await requireUser(req)
   if (denied) return denied
 
   const sp         = req.nextUrl.searchParams
@@ -74,26 +94,23 @@ export async function GET(req: NextRequest) {
   // ── ZIP of CVs ──────────────────────────────────────────────────────────
 
   if (format === 'zip') {
-    const zip = new JSZip()
-    const serverUrl = process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'
+    const zip     = new JSZip()
+    const fileReq = await createLocalReq({ user }, payload)
+    const withCv  = (docs as any[]).filter((r) => r.cv && typeof r.cv === 'object')
 
-    for (const reg of docs as any[]) {
-      if (!reg.cv) continue
-      // cv is now in the `documents` collection; fall back to `media` for legacy records
-      const cvUrl = typeof reg.cv === 'object'
-        ? reg.cv.url                              // uploadthing returns absolute URLs
-        : `${serverUrl}/api/documents/file/${reg.cv}`
-
-      try {
-        const res  = await fetch(cvUrl)
-        if (!res.ok) continue
-        const buf  = await res.arrayBuffer()
-        const ext  = cvUrl.split('.').pop() ?? 'pdf'
-        const name = `${reg.applicantName.replace(/\s+/g, '_')}_${reg.id}.${ext}`
-        zip.file(name, buf)
-      } catch {
-        // skip missing files
-      }
+    // A few at a time: each CV takes several round trips to the file storage
+    for (let i = 0; i < withCv.length; i += 5) {
+      await Promise.all(withCv.slice(i, i + 5).map(async (reg) => {
+        try {
+          const buf  = await readDocument(fileReq, reg.cv)
+          const ext  = reg.cv.filename.split('.').pop()
+          const name = `${reg.applicantName.replace(/[\s/\\]+/g, '_')}_${reg.id}.${ext}`
+          zip.file(name, buf)
+        } catch (err) {
+          // One unreadable file must not lose the rest of the export
+          console.error('[export-registrations] CV left out of ZIP, registration', reg.id, err)
+        }
+      }))
     }
 
     const zipBuffer = await zip.generateAsync({ type: 'arraybuffer' })

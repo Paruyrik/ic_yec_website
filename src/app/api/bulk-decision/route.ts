@@ -29,13 +29,24 @@ export async function PATCH(req: NextRequest) {
 
   for (const id of ids) {
     try {
-      await payload.update({ collection: 'registrations', id, data: { status } })
+      // Keep the collection's afterChange hook from emailing too: the email is
+      // sent below, and only when it was asked for.
+      const reg = await payload.update({
+        collection: 'registrations',
+        id,
+        data: { status },
+        context: { skipDecisionEmail: true },
+      })
 
       // shortlisted is internal - never send email
       if (sendEmail && status !== 'shortlisted') {
         // The status is already saved, so a failed email must not mark the row as failed.
         try {
-          await sendDecisionEmail(payload, { registrationId: id, decision: status })
+          await sendDecisionEmail(payload, {
+            registrationId: id,
+            decision: status,
+            agreementUrl: status === 'accepted' ? (reg.agreementUrl ?? undefined) : undefined,
+          })
         } catch (err) {
           console.error('[bulk-decision] email not sent', id, err)
         }
