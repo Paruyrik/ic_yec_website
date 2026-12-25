@@ -14,7 +14,7 @@
 
 .pe-field { display: block; margin-bottom: 14px; }
 .pe-field > span { display: block; margin-bottom: 4px; font-weight: 500; }
-.pe input[type='text'], .pe input[type='search'], .pe select, .pe textarea {
+.pe input[type='text'], .pe input[type='search'], .pe input[type='email'], .pe input[type='tel'], .pe select, .pe textarea {
   width: 100%; box-sizing: border-box; padding: 9px 11px; font: inherit; color: var(--theme-text);
   background: var(--theme-input-bg, var(--theme-bg)); border: 1px solid var(--theme-elevation-250); border-radius: 4px;
 }
@@ -41,6 +41,7 @@
 .pe-letter__subject { font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid var(--theme-elevation-100); }
 .pe-letter__body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-bottom: 12px; }
 
+.pe-signature-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 16px; }
 .pe-letter__signature { margin-bottom: 12px; overflow-x: auto; }
 
 .pe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
