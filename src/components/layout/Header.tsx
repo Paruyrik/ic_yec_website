@@ -1,10 +1,10 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { useState, useEffect } from 'react'
 import { usePathname } from 'next/navigation'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { LogoMark } from '@/components/ui/LogoMark'
 
 const NAV_LINKS = [
   { href: '/projects',   label: 'Projects' },
@@ -45,7 +45,7 @@ export function Header() {
       <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
         <div className="container site-header__inner">
           <Link href="/" className="site-header__brand" aria-label="IC-YEC home">
-            <Image src="/white-logo.png" alt="" width={40} height={40} priority className="site-header__logo" />
+            <LogoMark />
             <span className="site-header__name">IC-YEC</span>
           </Link>
 

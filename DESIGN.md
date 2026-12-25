@@ -44,6 +44,7 @@ No all-caps eyebrow labels, no middle-dot meta strings, no "→" glyphs in butto
   next section slides over it with rounded corners.
 - Sections reveal once as they enter the viewport (short fade + 14px rise), and numbers count up once.
 - Route changes cross-fade.
+- The logo's coral dot rides once around the ring when the logo is first seen, and again on hover. It never loops on the site.
 - Everything respects `prefers-reduced-motion`.
 
 ## Layout

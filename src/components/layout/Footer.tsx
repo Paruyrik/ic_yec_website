@@ -1,8 +1,8 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { getPayloadClient } from '@/lib/payloadClient'
 import { getLocale, localStr } from '@/lib/locale'
 import { ArrowIcon } from '@/components/ui/ArrowIcon'
+import { LogoMark } from '@/components/ui/LogoMark'
 
 type FooterLink = { label: string; url: string; external?: boolean }
 type FooterColumn = { heading: string; links: FooterLink[] }
@@ -102,7 +102,7 @@ export async function Footer() {
         <div className="footer-grid">
           <div className="footer-brand">
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <Image src="/white-logo.png" alt="" width={40} height={40} style={{ width: 40, height: 40, objectFit: 'contain' }} />
+              <LogoMark size={56} />
               <span className="footer-brand__name">IC-YEC</span>
             </div>
             <p className="footer-brand__tagline">{tagline}</p>
