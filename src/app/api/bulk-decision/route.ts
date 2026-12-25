@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getPayload } from 'payload'
-import config from '@/payload.config'
+import { sendDecisionEmail } from '@/lib/decisionEmail'
+import { requireUser } from '@/lib/requireUser'
 
 type Decision = 'shortlisted' | 'accepted' | 'rejected'
 
@@ -9,6 +9,9 @@ function delay(ms: number) {
 }
 
 export async function PATCH(req: NextRequest) {
+  const { payload, denied } = await requireUser(req)
+  if (denied) return denied
+
   const body = await req.json() as { ids?: unknown; status?: unknown; sendEmail?: unknown }
 
   const ids      = Array.isArray(body.ids) ? (body.ids as string[]) : []
@@ -22,7 +25,6 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid status' }, { status: 400 })
   }
 
-  const payload = await getPayload({ config: await config })
   const results: { id: string; ok: boolean; error?: string }[] = []
 
   for (const id of ids) {
@@ -31,14 +33,12 @@ export async function PATCH(req: NextRequest) {
 
       // shortlisted is internal - never send email
       if (sendEmail && status !== 'shortlisted') {
-        await fetch(
-          `${process.env.NEXT_PUBLIC_SERVER_URL ?? 'http://localhost:3000'}/api/send-decision-email`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ registrationId: id, decision: status }),
-          },
-        )
+        // The status is already saved, so a failed email must not mark the row as failed.
+        try {
+          await sendDecisionEmail(payload, { registrationId: id, decision: status })
+        } catch (err) {
+          console.error('[bulk-decision] email not sent', id, err)
+        }
         await delay(300)
       }
 

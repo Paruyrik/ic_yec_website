@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { google } from 'googleapis'
-import { getPayload } from 'payload'
 import { render } from '@react-email/components'
-import config from '@/payload.config'
 import { StatusUpdate } from '@/emails/StatusUpdate'
 import { sendEmail } from '@/lib/email'
+import { requireUser } from '@/lib/requireUser'
 
 const FROM_DEFAULT = 'IC-YEC <noreply@ic-yec.org>'
 const CC_DEFAULT   = 'projects.icyec@gmail.com'
@@ -20,6 +19,9 @@ function getOAuthClient() {
 }
 
 export async function POST(req: NextRequest) {
+  const { payload, denied } = await requireUser(req)
+  if (denied) return denied
+
   const FROM = process.env.EMAIL_FROM ?? FROM_DEFAULT
   const { registrationId, interviewDate, interviewTime, ccCoordinator } = await req.json()
 
@@ -30,7 +32,6 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const payload = await getPayload({ config: await config })
   const reg = await payload.findByID({ collection: 'registrations', id: registrationId, depth: 2 }).catch(() => null)
   if (!reg) return NextResponse.json({ error: 'Registration not found' }, { status: 404 })
 
