@@ -38,6 +38,7 @@
 .crm-table tbody tr:hover { background: var(--theme-elevation-50); }
 .crm-table tbody tr[data-selected] { background: color-mix(in srgb, #6f66d8 14%, var(--theme-bg)); }
 .crm-table td > * { overflow-wrap: anywhere; }
+.crm-table td > .pe-warn { overflow-wrap: normal; }
 .crm-table .pe-muted { display: block; }
 .crm-table .crm-actions { white-space: nowrap; text-align: right; }
 .crm-check { width: 44px; }
