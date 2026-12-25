@@ -1,0 +1,67 @@
+/* Uses Payload's own theme variables, so it follows the admin's light and dark mode. */
+.pe { padding: 32px 0 80px; font-size: 14px; line-height: 1.5; }
+.pe h1 { font-size: 28px; margin: 0 0 4px; }
+.pe h2 { font-size: 18px; margin: 0 0 16px; }
+.pe h3 { font-size: 14px; margin: 0 0 12px; }
+.pe p { margin: 0 0 12px; }
+.pe-header { margin-bottom: 24px; }
+
+.pe-columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; }
+.pe-panel { border: 1px solid var(--theme-elevation-150); border-radius: 6px; padding: 20px; margin-bottom: 20px; background: var(--theme-bg); min-width: 0; }
+.pe-add summary { cursor: pointer; font-size: 16px; font-weight: 600; }
+.pe-add[open] summary { margin-bottom: 16px; }
+.pe fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+
+.pe-field { display: block; margin-bottom: 14px; }
+.pe-field > span { display: block; margin-bottom: 4px; font-weight: 500; }
+.pe input[type='text'], .pe input[type='search'], .pe select, .pe textarea {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; font: inherit; color: var(--theme-text);
+  background: var(--theme-input-bg, var(--theme-bg)); border: 1px solid var(--theme-elevation-250); border-radius: 4px;
+}
+.pe textarea { resize: vertical; line-height: 1.6; }
+.pe :is(input, select, textarea, button, a, summary):focus-visible { outline: 2px solid #6f66d8; outline-offset: 2px; }
+
+.pe-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pe-filters input { grid-column: 1 / -1; }
+.pe-list { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; }
+.pe-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--theme-elevation-100); }
+.pe-row input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: #3d3785; }
+.pe-row label { flex: 1; min-width: 0; cursor: pointer; }
+.pe-row label > * { display: block; overflow-wrap: anywhere; }
+.pe-row--all { border-top: 0; cursor: pointer; }
+.pe-count { margin-left: auto; font-weight: 600; }
+.pe-empty { padding: 16px 0; color: var(--theme-elevation-600); }
+
+.pe-tokens { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 20px; }
+.pe-shared { padding: 16px 16px 4px; margin-bottom: 16px; background: var(--theme-elevation-50); border-radius: 4px; }
+.pe-small { display: inline-block; margin: -6px 0 14px; font-size: 13px; }
+
+.pe-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.pe-letter { max-width: 720px; padding: 20px; margin-bottom: 12px; border: 1px solid var(--theme-elevation-150); border-radius: 4px; background: var(--theme-elevation-0); }
+.pe-letter__subject { font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid var(--theme-elevation-100); }
+.pe-letter__body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-bottom: 12px; }
+
+.pe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.pe-send { padding-top: 16px; border-top: 1px solid var(--theme-elevation-100); }
+.pe-btn {
+  display: inline-block; padding: 9px 16px; font: inherit; font-weight: 500; text-decoration: none; cursor: pointer;
+  color: var(--theme-text); background: var(--theme-elevation-100); border: 1px solid transparent; border-radius: 4px;
+}
+.pe-btn:hover:not(:disabled) { background: var(--theme-elevation-200); }
+.pe-btn--primary { color: #fff; background: #3d3785; }
+.pe-btn--primary:hover:not(:disabled) { background: #2f2a6b; }
+.pe-btn--small { padding: 4px 10px; font-size: 13px; }
+.pe-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+#nav-partner-emails { margin-bottom: 12px; font-weight: 600; }
+.pe-list-link { margin-bottom: 20px; }
+
+.pe-muted { color: var(--theme-elevation-600); font-size: 13px; }
+.pe-ok { color: var(--theme-success-700, #2f6b1a); }
+.pe-warn { color: var(--theme-warning-750, #8a5300); }
+.pe-error { color: var(--theme-error-600, #b3261e); }
+
+.pe-dialog { margin: auto; max-width: 440px; padding: 24px; color: var(--theme-text); background: var(--theme-bg); border: 1px solid var(--theme-elevation-200); border-radius: 6px; }
+.pe-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+
+@media (max-width: 1100px) { .pe-columns { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 560px) { .pe-filters { grid-template-columns: minmax(0, 1fr); } .pe-panel { padding: 16px; } }

@@ -22,7 +22,11 @@ import { StrikethroughFeatureClient as StrikethroughFeatureClient_e70f5e05f09f93
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { ApplicantsList as ApplicantsList_15b6a1f2d2e55ee724fe9d5ec96fd5ab } from '@/components/admin/crm/ApplicantsList'
+import { PartnersList as PartnersList_bc5a94c3af95ec72d4e34797ebf845aa } from '@/components/admin/crm/PartnersList'
+import { AdminShortcuts as AdminShortcuts_0f84441592e12e3f3a9afde43372de63 } from '@/components/admin/crm/AdminShortcuts'
 import { UploadthingClientUploadHandler as UploadthingClientUploadHandler_749dcaa11bb61b873d113cb6c609bc10 } from '@payloadcms/storage-uploadthing/client'
+import { PartnerEmailsView as PartnerEmailsView_40d4c0c27e5d9b3ad27ba6ccc1e7c4d6 } from '@/components/admin/partner-emails/PartnerEmailsView'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -51,6 +55,10 @@ export const importMap = {
   "@payloadcms/richtext-lexical/client#UnderlineFeatureClient": UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#BoldFeatureClient": BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   "@payloadcms/richtext-lexical/client#ItalicFeatureClient": ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  "@/components/admin/crm/ApplicantsList#ApplicantsList": ApplicantsList_15b6a1f2d2e55ee724fe9d5ec96fd5ab,
+  "@/components/admin/crm/PartnersList#PartnersList": PartnersList_bc5a94c3af95ec72d4e34797ebf845aa,
+  "@/components/admin/crm/AdminShortcuts#AdminShortcuts": AdminShortcuts_0f84441592e12e3f3a9afde43372de63,
   "@payloadcms/storage-uploadthing/client#UploadthingClientUploadHandler": UploadthingClientUploadHandler_749dcaa11bb61b873d113cb6c609bc10,
+  "@/components/admin/partner-emails/PartnerEmailsView#PartnerEmailsView": PartnerEmailsView_40d4c0c27e5d9b3ad27ba6ccc1e7c4d6,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

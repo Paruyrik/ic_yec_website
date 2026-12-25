@@ -6,13 +6,15 @@ type EmailPayload = {
   cc?: string[]
   subject: string
   html: string
+  text?: string
+  attachments?: { filename: string; content: Buffer }[]
 }
 
 function createTransport() {
   if (process.env.NODE_ENV === 'development') {
     return nodemailer.createTransport({
       host: 'localhost',
-      port: 1025,
+      port: Number(process.env.DEV_SMTP_PORT ?? 1025),
       secure: false,
     })
   }
@@ -28,9 +30,9 @@ function createTransport() {
   })
 }
 
-export async function sendEmail({ from, to, cc, subject, html }: EmailPayload) {
+export async function sendEmail({ from, to, cc, subject, html, text, attachments }: EmailPayload) {
   const transporter = createTransport()
-  await transporter.sendMail({ from, to, cc, subject, html })
+  await transporter.sendMail({ from, to, cc, subject, html, text, attachments })
 
   if (process.env.NODE_ENV === 'development') {
     console.log(`[email:dev] → ${to} | ${subject}`)

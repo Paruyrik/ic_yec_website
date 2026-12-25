@@ -82,6 +82,8 @@ export interface Config {
     posts: Post;
     newsletters: Newsletter;
     'partner-applications': PartnerApplication;
+    'partner-email-templates': PartnerEmailTemplate;
+    'partner-emails': PartnerEmail;
     'contact-messages': ContactMessage;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -105,6 +107,8 @@ export interface Config {
     posts: PostsSelect<false> | PostsSelect<true>;
     newsletters: NewslettersSelect<false> | NewslettersSelect<true>;
     'partner-applications': PartnerApplicationsSelect<false> | PartnerApplicationsSelect<true>;
+    'partner-email-templates': PartnerEmailTemplatesSelect<false> | PartnerEmailTemplatesSelect<true>;
+    'partner-emails': PartnerEmailsSelect<false> | PartnerEmailsSelect<true>;
     'contact-messages': ContactMessagesSelect<false> | ContactMessagesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -352,6 +356,8 @@ export interface Project {
   createdAt: string;
 }
 /**
+ * Organisations you work with. Contacts, PIF and notes are private and never shown on the website.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "partners".
  */
@@ -359,8 +365,39 @@ export interface Partner {
   id: number;
   name: string;
   type: 'partner' | 'funder' | 'network' | 'official-representative';
+  /**
+   * Shows the name, logo and website link on the About page.
+   */
+  showOnWebsite?: boolean | null;
+  /**
+   * Leaves this organisation out of partner emails.
+   */
+  doNotEmail?: boolean | null;
   website?: string | null;
   logo?: (number | null) | Media;
+  country?: string | null;
+  /**
+   * The people you write to. Each one gets their own email, addressed by first name.
+   */
+  contacts?:
+    | {
+        firstName: string;
+        lastName?: string | null;
+        email: string;
+        role?: string | null;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Erasmus+ organisation ID, for example E10012345.
+   */
+  oid?: string | null;
+  pifDate?: string | null;
+  /**
+   * The latest Partner Identification Form they sent you. Stored privately.
+   */
+  pif?: (number | null) | Document;
+  notes?: string | null;
   /**
    * e.g. "Official Armenian Representative" - shown as a badge on the About page.
    */
@@ -1080,6 +1117,46 @@ export interface PartnerApplication {
   createdAt: string;
 }
 /**
+ * Ready texts for the Email partners page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "partner-email-templates".
+ */
+export interface PartnerEmailTemplate {
+  id: number;
+  name: string;
+  subject: string;
+  /**
+   * Filled in from each partner: {{firstName}}, {{lastName}}, {{organisation}}, {{country}}, {{role}}. Any other name you invent, such as {{project}} or {{deadline}}, becomes a box to fill in before sending.
+   */
+  body: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Every email sent from the Email partners page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "partner-emails".
+ */
+export interface PartnerEmail {
+  id: number;
+  to: string;
+  contactName?: string | null;
+  organisation?: string | null;
+  subject: string;
+  body: string;
+  attachmentName?: string | null;
+  status: 'sending' | 'sent' | 'failed';
+  error?: string | null;
+  partner?: (number | null) | Partner;
+  sentBy?: string | null;
+  sentAt: string;
+  dedupeKey: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Messages submitted through the website contact form.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1182,6 +1259,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'partner-applications';
         value: number | PartnerApplication;
+      } | null)
+    | ({
+        relationTo: 'partner-email-templates';
+        value: number | PartnerEmailTemplate;
+      } | null)
+    | ({
+        relationTo: 'partner-emails';
+        value: number | PartnerEmail;
       } | null)
     | ({
         relationTo: 'contact-messages';
@@ -1635,8 +1720,24 @@ export interface TeamMembersSelect<T extends boolean = true> {
 export interface PartnersSelect<T extends boolean = true> {
   name?: T;
   type?: T;
+  showOnWebsite?: T;
+  doNotEmail?: T;
   website?: T;
   logo?: T;
+  country?: T;
+  contacts?:
+    | T
+    | {
+        firstName?: T;
+        lastName?: T;
+        email?: T;
+        role?: T;
+        id?: T;
+      };
+  oid?: T;
+  pifDate?: T;
+  pif?: T;
+  notes?: T;
   representativeRole?: T;
   description?: T;
   updatedAt?: T;
@@ -1937,6 +2038,37 @@ export interface PartnerApplicationsSelect<T extends boolean = true> {
   howHeard?: T;
   status?: T;
   adminNotes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "partner-email-templates_select".
+ */
+export interface PartnerEmailTemplatesSelect<T extends boolean = true> {
+  name?: T;
+  subject?: T;
+  body?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "partner-emails_select".
+ */
+export interface PartnerEmailsSelect<T extends boolean = true> {
+  to?: T;
+  contactName?: T;
+  organisation?: T;
+  subject?: T;
+  body?: T;
+  attachmentName?: T;
+  status?: T;
+  error?: T;
+  partner?: T;
+  sentBy?: T;
+  sentAt?: T;
+  dedupeKey?: T;
   updatedAt?: T;
   createdAt?: T;
 }
