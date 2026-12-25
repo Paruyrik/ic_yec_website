@@ -505,8 +505,6 @@ input[type="checkbox"].gdpr {
 .site-header__inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 76px; transition: height .3s var(--ease-out); }
 .site-header.is-scrolled .site-header__inner { height: 62px; }
 .site-header__brand { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
-.site-header__logo { width: 40px; height: 40px; object-fit: contain; transition: transform .6s var(--ease-out); }
-.site-header__brand:hover .site-header__logo { transform: rotate(-30deg); }
 .site-header__name { font-family: var(--font-display-stack); color: #fff; font-weight: 600; font-size: 17px; letter-spacing: 0.01em; }
 .site-header__actions { display: flex; align-items: center; gap: 8px; }
 .site-header__cta { padding: 10px 20px; font-size: 14px; }
@@ -1647,3 +1645,25 @@ a.ticker__link:hover .ticker__go .arrow { translate: 3px 0; }
 }
 .reel-full__close:hover { background: rgba(255,255,255,.24); }
 @media (prefers-reduced-motion: reduce) { .reel-full[open] { animation: none; } }
+
+/* Animated logo: the dot drops into the ring, rides around once and jumps back out */
+.logo-mark { display: block; flex: none; overflow: visible; }
+.logo-mark__dot { fill: #FF9C94; }
+.is-playing .logo-mark__orbit { animation: logo-orbit 2.3s linear; }
+.is-playing .logo-mark__dot { animation: logo-radius 2.3s linear; }
+.is-playing .logo-mark__letter { animation: logo-hop .3s ease-in-out; }
+.is-playing .logo-mark__letter--c { animation-delay: 1.06s; }
+.is-playing .logo-mark__letter--e { animation-delay: 1.13s; }
+.is-playing .logo-mark__letter--y { animation-delay: 1.2s; }
+@keyframes logo-orbit {
+  0%, 17% { transform: rotate(0deg); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+  83%, 100% { transform: rotate(360deg); }
+}
+@keyframes logo-radius {
+  0% { transform: translateX(0); animation-timing-function: ease-out; }
+  8% { transform: translateX(26px); animation-timing-function: ease-in; }
+  19%, 81% { transform: translateX(-224px); animation-timing-function: cubic-bezier(.34,1.56,.64,1); }
+  100% { transform: translateX(0); }
+}
+@keyframes logo-hop { 50% { transform: translateY(-40px); } }
+@media (prefers-reduced-motion: reduce) { .is-playing .logo-mark__orbit, .is-playing .logo-mark__dot, .is-playing .logo-mark__letter { animation: none; } }
