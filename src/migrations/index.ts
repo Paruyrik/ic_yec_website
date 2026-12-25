@@ -23,6 +23,7 @@ import * as migration_20261213_000000_reels from './20261213_000000_reels';
 import * as migration_20261225_000000_partner_emails from './20261225_000000_partner_emails';
 import * as migration_20261225_120000_email_signature from './20261225_120000_email_signature';
 import * as migration_20261225_180000_partner_email_design from './20261225_180000_partner_email_design';
+import * as migration_20261225_200000_partner_active from './20261225_200000_partner_active';
 
 export const migrations = [
   {
@@ -149,5 +150,10 @@ export const migrations = [
     up: migration_20261225_180000_partner_email_design.up,
     down: migration_20261225_180000_partner_email_design.down,
     name: '20261225_180000_partner_email_design',
+  },
+  {
+    up: migration_20261225_200000_partner_active.up,
+    down: migration_20261225_200000_partner_active.down,
+    name: '20261225_200000_partner_active',
   },
 ];

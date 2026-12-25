@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { Column } from '@/lib/tableExport'
 import { AddPartners, fromApplication, saveContacts } from '../partner-emails/AddPartners'
-import { api, loadPartnerData, PARTNER_TYPES, type Partner, type PartnerApplication, type PartnerData } from '../partner-emails/api'
+import { api, isActive, loadPartnerData, PARTNER_TYPES, type Partner, type PartnerApplication, type PartnerData } from '../partner-emails/api'
 import { startPartnerEmail } from '../partner-emails/handoff'
 import { PartnerPanel } from './PartnerPanel'
 import {
@@ -14,8 +14,10 @@ import {
 const typeLabel = (v: string) => PARTNER_TYPES.find((t) => t.value === v)?.label ?? v
 
 const NO_FILTERS = {
-  q: '', type: '', country: '', pif: '', emailed: '', contact: '', website: '', email: '', sort: '', open: '',
+  q: '', active: '', type: '', country: '', pif: '', emailed: '', contact: '', website: '', email: '', sort: '', open: '',
 }
+
+const canEmail = (p: Partner) => Boolean(p.contacts?.length && isActive(p) && !p.doNotEmail)
 
 type Row = Partner & { lastEmail?: { subject: string; sentAt: string } }
 
@@ -24,6 +26,7 @@ const pifIsOld = (p: Partner) => Boolean(p.pif && p.pifDate && daysSince(p.pifDa
 
 function matches(p: Row, f: typeof NO_FILTERS) {
   const contacts = p.contacts ?? []
+  if (f.active && isActive(p) !== (f.active === 'yes')) return false
   if (f.type && p.type !== f.type) return false
   if (f.country && p.country !== f.country) return false
   if (f.pif === 'missing' && p.pif) return false
@@ -43,6 +46,7 @@ function matches(p: Row, f: typeof NO_FILTERS) {
 
 const SORT_VALUE: Record<string, (p: Row) => string> = {
   name: (p) => p.name.toLowerCase(),
+  active: (p) => (isActive(p) ? '0' : '1'),
   type: (p) => typeLabel(p.type),
   pif: (p) => (p.pif ? p.pifDate ?? '1' : ''),
   emailed: (p) => p.lastEmail?.sentAt ?? '',
@@ -50,6 +54,7 @@ const SORT_VALUE: Record<string, (p: Row) => string> = {
 
 const COLUMNS: Column<Row>[] = [
   { label: 'Organisation', width: 32, value: (p) => p.name },
+  { label: 'Status', width: 12, value: (p) => (isActive(p) ? 'Active' : 'Not active') },
   { label: 'Type', value: (p) => typeLabel(p.type) },
   { label: 'Country', value: (p) => p.country },
   { label: 'OID', value: (p) => p.oid },
@@ -121,6 +126,11 @@ export function PartnersList() {
   }
 
   const ids = selection.selected.join(',')
+  const setActive = (p: Row, active: boolean) =>
+    run(async () => {
+      await api(`/partners/${p.id}?depth=0`, 'PATCH', { active })
+      return `${p.name} is now ${active ? 'active' : 'not active'}.`
+    })
   const update = (change: Partial<Partner>, done: string) =>
     run(async () => {
       await api(`/partners?depth=0&where[id][in]=${ids}`, 'PATCH', change)
@@ -128,9 +138,9 @@ export function PartnersList() {
     })
 
   function email(partners: Row[], pif = false) {
-    const usable = partners.filter((p) => p.contacts?.length && !p.doNotEmail)
+    const usable = partners.filter((p) => canEmail(p))
     if (!usable.length) {
-      setNotice({ text: 'Nobody to email: add a contact with an email address, or untick “Do not email”.', failed: true })
+      setNotice({ text: 'Nobody to email: make the partner active, add a contact with an email address, or untick “Do not email”.', failed: true })
       return
     }
     startPartnerEmail({ partnerIds: usable.map((p) => p.id), pif })
@@ -163,7 +173,7 @@ export function PartnersList() {
       <header className="crm-head">
         <div>
           <h1>Partners</h1>
-          <p>{plural(rows.length, 'organisation')}, {rows.filter((p) => !p.pif).length} without a PIF</p>
+          <p>{plural(rows.length, 'organisation')}, {rows.filter(isActive).length} active, {rows.filter((p) => !p.pif).length} without a PIF</p>
         </div>
         <div className="pe-actions">
           <button type="button" className="pe-btn" aria-expanded={adding} onClick={() => setAdding(!adding)}>Add many</button>
@@ -201,6 +211,9 @@ export function PartnersList() {
           <span>Search</span>
           <input type="search" value={filters.q} placeholder="Name, contact, email, OID, notes" onChange={(e) => setFilters({ q: e.target.value })} />
         </label>
+        <Filter label="Status" value={filters.active} onChange={(active) => setFilters({ active })} options={[
+          { value: 'yes', label: 'Active' }, { value: 'no', label: 'Not active' },
+        ]} />
         <Filter label="Type" value={filters.type} onChange={(type) => setFilters({ type })} options={PARTNER_TYPES} />
         <Filter label="Country" value={filters.country} onChange={(country) => setFilters({ country })} options={countries.map((c) => ({ value: c, label: c }))} />
         <Filter label="PIF" value={filters.pif} onChange={(pif) => setFilters({ pif })} options={[
@@ -233,6 +246,8 @@ export function PartnersList() {
               disabled={busy}
               onChange={(e) => {
                 const v = e.target.value
+                if (v === 'activate') void update({ active: true }, 'now active')
+                if (v === 'deactivate') void update({ active: false }, 'now not active')
                 if (v === 'show') void update({ showOnWebsite: true }, 'now shown on the website')
                 if (v === 'hide') void update({ showOnWebsite: false }, 'removed from the website')
                 if (v === 'mute') void update({ doNotEmail: true }, 'marked “Do not email”')
@@ -241,6 +256,8 @@ export function PartnersList() {
               }}
             >
               <option value="">Change…</option>
+              <option value="activate">Make active</option>
+              <option value="deactivate">Make not active</option>
               <option value="show">Show on the website</option>
               <option value="hide">Hide from the website</option>
               <option value="mute">Mark “Do not email”</option>
@@ -266,6 +283,7 @@ export function PartnersList() {
               <tr>
                 <th className="crm-check"><input type="checkbox" aria-label="Select everyone shown" checked={selection.all} onChange={selection.toggleAll} /></th>
                 <SortHeader id="name" sort={filters.sort || 'name'} onSort={(sort) => setFilters({ sort })}>Organisation</SortHeader>
+                <SortHeader id="active" sort={filters.sort} onSort={(sort) => setFilters({ sort })}>Status</SortHeader>
                 <th>Contact</th>
                 <SortHeader id="type" sort={filters.sort} onSort={(sort) => setFilters({ sort })}>Type</SortHeader>
                 <SortHeader id="pif" sort={filters.sort} onSort={(sort) => setFilters({ sort })}>PIF</SortHeader>
@@ -283,6 +301,18 @@ export function PartnersList() {
                       <input type="checkbox" aria-label={`Select ${p.name}`} checked={selection.has(p.id)} onChange={(e) => selection.toggle(p.id, (e.nativeEvent as MouseEvent).shiftKey)} />
                     </td>
                     <td><button type="button" className="crm-link">{p.name}</button><span className="pe-muted">{p.country}</span></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <select
+                        className="crm-more"
+                        aria-label={`Status of ${p.name}`}
+                        value={isActive(p) ? 'yes' : 'no'}
+                        disabled={busy}
+                        onChange={(e) => void setActive(p, e.target.value === 'yes')}
+                      >
+                        <option value="yes">Active</option>
+                        <option value="no">Not active</option>
+                      </select>
+                    </td>
                     <td>
                       {first ? <>{first.firstName} {first.lastName}<span className="pe-muted">{first.email}{more.length > 0 && ` and ${more.length} more`}</span></> : <span className="pe-warn">No contact yet</span>}
                       {p.doNotEmail && <span className="pe-muted">Do not email</span>}
@@ -292,10 +322,10 @@ export function PartnersList() {
                       {p.pif ? <>PIF received{p.pifDate && <span className={pifIsOld(p) ? 'pe-warn' : 'pe-muted'}> {formatDay(p.pifDate)}</span>}</> : <span className="pe-warn">PIF missing</span>}
                     </td>
                     <td>{p.lastEmail ? <>{formatDay(p.lastEmail.sentAt)}<span className="pe-muted">{p.lastEmail.subject}</span></> : <span className="pe-muted">Not emailed yet</span>}</td>
-                    <td>{p.showOnWebsite ? 'Shown' : <span className="pe-muted">Not shown</span>}</td>
+                    <td>{p.showOnWebsite && isActive(p) ? 'Shown' : <span className="pe-muted">Not shown</span>}</td>
                     <td className="crm-actions" onClick={(e) => e.stopPropagation()}>
-                      <button type="button" className="pe-btn pe-btn--small" disabled={!first || Boolean(p.doNotEmail)} onClick={() => email([p])}>Email</button>{' '}
-                      {(!p.pif || pifIsOld(p)) && <button type="button" className="pe-btn pe-btn--small" disabled={!first || Boolean(p.doNotEmail)} onClick={() => email([p], true)}>Ask for PIF</button>}
+                      <button type="button" className="pe-btn pe-btn--small" disabled={!canEmail(p)} onClick={() => email([p])}>Email</button>{' '}
+                      {(!p.pif || pifIsOld(p)) && <button type="button" className="pe-btn pe-btn--small" disabled={!canEmail(p)} onClick={() => email([p], true)}>Ask for PIF</button>}
                     </td>
                   </tr>
                 )

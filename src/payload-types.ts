@@ -368,7 +368,11 @@ export interface Partner {
   name: string;
   type: 'partner' | 'funder' | 'network' | 'official-representative';
   /**
-   * Shows the name, logo and website link on the About page.
+   * Only active partners can be emailed and shown on the website.
+   */
+  active?: boolean | null;
+  /**
+   * Shows the name, logo and website link on the About page, while the partner is active.
    */
   showOnWebsite?: boolean | null;
   /**
@@ -1749,6 +1753,7 @@ export interface TeamMembersSelect<T extends boolean = true> {
 export interface PartnersSelect<T extends boolean = true> {
   name?: T;
   type?: T;
+  active?: T;
   showOnWebsite?: T;
   doNotEmail?: T;
   website?: T;
