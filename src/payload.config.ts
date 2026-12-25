@@ -21,6 +21,8 @@ import { Stories } from './collections/Stories'
 import { Newsletters } from './collections/Newsletters'
 import { Posts } from './collections/Posts'
 import { PartnerApplications } from './collections/PartnerApplications'
+import { PartnerEmailTemplates } from './collections/PartnerEmailTemplates'
+import { PartnerEmails } from './collections/PartnerEmails'
 import { ContactMessages } from './collections/ContactMessages'
 import { EmailSettings } from './globals/EmailSettings'
 import { ProjectsSettings } from './globals/ProjectsSettings'
@@ -78,8 +80,18 @@ export default buildConfig({
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    components: {
+      beforeNavLinks: ['@/components/admin/crm/AdminShortcuts#AdminShortcuts'],
+      views: {
+        partnerEmails: {
+          Component: '@/components/admin/partner-emails/PartnerEmailsView#PartnerEmailsView',
+          path: '/partner-emails',
+          meta: { title: 'Email partners' },
+        },
+      },
+    },
   },
-  collections: [Users, Media, Documents, Projects, OpenCalls, Registrations, TeamMembers, Partners, Pages, FormTemplates, Faqs, Stories, Posts, Newsletters, PartnerApplications, ContactMessages],
+  collections: [Users, Media, Documents, Projects, OpenCalls, Registrations, TeamMembers, Partners, Pages, FormTemplates, Faqs, Stories, Posts, Newsletters, PartnerApplications, PartnerEmailTemplates, PartnerEmails, ContactMessages],
   globals: [EmailSettings, ProjectsSettings, SiteSettings],
   localization: {
     locales: [

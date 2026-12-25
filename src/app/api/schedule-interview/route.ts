@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   const auth     = getOAuthClient()
   const calendar = google.calendar({ version: 'v3', auth })
 
-  const startDT = new Date(`${interviewDate}T${interviewTime}:00`)
+  const startDT = new Date(`${interviewDate}T${interviewTime}:00Z`)
   const endDT   = new Date(startDT.getTime() + 30 * 60 * 1000)
 
   const event = await calendar.events.insert({
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 
   // ── Send email ──────────────────────────────────────────────────────────────
   const formattedDate = startDT.toLocaleDateString('en-GB', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
   })
   const formattedTime = startDT.toLocaleTimeString('en-GB', {
     hour: '2-digit', minute: '2-digit', timeZone: 'UTC',

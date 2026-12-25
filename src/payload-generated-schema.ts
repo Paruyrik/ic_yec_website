@@ -120,6 +120,11 @@ export const enum_partner_applications_status = pgEnum('enum_partner_application
   'approved',
   'declined',
 ])
+export const enum_partner_emails_status = pgEnum('enum_partner_emails_status', [
+  'sending',
+  'sent',
+  'failed',
+])
 export const enum_contact_messages_status = pgEnum('enum_contact_messages_status', [
   'new',
   'read',
@@ -1124,16 +1129,47 @@ export const team_members_locales = pgTable(
   ],
 )
 
+export const partners_contacts = pgTable(
+  'partners_contacts',
+  {
+    _order: integer('_order').notNull(),
+    _parentID: integer('_parent_id').notNull(),
+    id: varchar('id').primaryKey(),
+    firstName: varchar('first_name').notNull(),
+    lastName: varchar('last_name'),
+    email: varchar('email').notNull(),
+    role: varchar('role'),
+  },
+  (columns) => [
+    index('partners_contacts_order_idx').on(columns._order),
+    index('partners_contacts_parent_id_idx').on(columns._parentID),
+    foreignKey({
+      columns: [columns['_parentID']],
+      foreignColumns: [partners.id],
+      name: 'partners_contacts_parent_id_fk',
+    }).onDelete('cascade'),
+  ],
+)
+
 export const partners = pgTable(
   'partners',
   {
     id: serial('id').primaryKey(),
     name: varchar('name').notNull(),
-    type: enum_partners_type('type').notNull(),
+    type: enum_partners_type('type').notNull().default('partner'),
+    showOnWebsite: boolean('show_on_website').default(false),
+    doNotEmail: boolean('do_not_email').default(false),
     website: varchar('website'),
     logo: integer('logo_id').references(() => media.id, {
       onDelete: 'set null',
     }),
+    country: varchar('country'),
+    oid: varchar('oid'),
+    pifDate: timestamp('pif_date', { mode: 'string', withTimezone: true, precision: 3 }),
+    pif: integer('pif_id').references(() => documents.id, {
+      onDelete: 'set null',
+    }),
+    notes: varchar('notes'),
     updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
       .defaultNow()
       .notNull(),
@@ -1143,6 +1179,7 @@ export const partners = pgTable(
   },
   (columns) => [
     index('partners_logo_idx').on(columns.logo),
+    index('partners_pif_idx').on(columns.pif),
     index('partners_updated_at_idx').on(columns.updatedAt),
     index('partners_created_at_idx').on(columns.createdAt),
   ],
@@ -1925,6 +1962,60 @@ export const partner_applications = pgTable(
   ],
 )
 
+export const partner_email_templates = pgTable(
+  'partner_email_templates',
+  {
+    id: serial('id').primaryKey(),
+    name: varchar('name').notNull(),
+    subject: varchar('subject').notNull(),
+    body: varchar('body').notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => [
+    index('partner_email_templates_updated_at_idx').on(columns.updatedAt),
+    index('partner_email_templates_created_at_idx').on(columns.createdAt),
+  ],
+)
+
+export const partner_emails = pgTable(
+  'partner_emails',
+  {
+    id: serial('id').primaryKey(),
+    to: varchar('to').notNull(),
+    contactName: varchar('contact_name'),
+    organisation: varchar('organisation'),
+    subject: varchar('subject').notNull(),
+    body: varchar('body').notNull(),
+    attachmentName: varchar('attachment_name'),
+    status: enum_partner_emails_status('status').notNull(),
+    error: varchar('error'),
+    partner: integer('partner_id').references(() => partners.id, {
+      onDelete: 'set null',
+    }),
+    sentBy: varchar('sent_by'),
+    sentAt: timestamp('sent_at', { mode: 'string', withTimezone: true, precision: 3 }).notNull(),
+    dedupeKey: varchar('dedupe_key').notNull(),
+    updatedAt: timestamp('updated_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+    createdAt: timestamp('created_at', { mode: 'string', withTimezone: true, precision: 3 })
+      .defaultNow()
+      .notNull(),
+  },
+  (columns) => [
+    index('partner_emails_partner_idx').on(columns.partner),
+    index('partner_emails_sent_at_idx').on(columns.sentAt),
+    uniqueIndex('partner_emails_dedupe_key_idx').on(columns.dedupeKey),
+    index('partner_emails_updated_at_idx').on(columns.updatedAt),
+    index('partner_emails_created_at_idx').on(columns.createdAt),
+  ],
+)
+
 export const contact_messages = pgTable(
   'contact_messages',
   {
@@ -1999,6 +2090,8 @@ export const payload_locked_documents_rels = pgTable(
     postsID: integer('posts_id'),
     newslettersID: integer('newsletters_id'),
     'partner-applicationsID': integer('partner_applications_id'),
+    'partner-email-templatesID': integer('partner_email_templates_id'),
+    'partner-emailsID': integer('partner_emails_id'),
     'contact-messagesID': integer('contact_messages_id'),
   },
   (columns) => [
@@ -2022,6 +2115,10 @@ export const payload_locked_documents_rels = pgTable(
     index('payload_locked_documents_rels_partner_applications_id_idx').on(
       columns['partner-applicationsID'],
     ),
+    index('payload_locked_documents_rels_partner_email_templates_id_idx').on(
+      columns['partner-email-templatesID'],
+    ),
+    index('payload_locked_documents_rels_partner_emails_id_idx').on(columns['partner-emailsID']),
     index('payload_locked_documents_rels_contact_messages_id_idx').on(
       columns['contact-messagesID'],
     ),
@@ -2104,6 +2201,16 @@ export const payload_locked_documents_rels = pgTable(
       columns: [columns['partner-applicationsID']],
       foreignColumns: [partner_applications.id],
       name: 'payload_locked_documents_rels_partner_applications_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [columns['partner-email-templatesID']],
+      foreignColumns: [partner_email_templates.id],
+      name: 'payload_locked_documents_rels_partner_email_templates_fk',
+    }).onDelete('cascade'),
+    foreignKey({
+      columns: [columns['partner-emailsID']],
+      foreignColumns: [partner_emails.id],
+      name: 'payload_locked_documents_rels_partner_emails_fk',
     }).onDelete('cascade'),
     foreignKey({
       columns: [columns['contact-messagesID']],
@@ -3342,6 +3449,13 @@ export const relations_team_members = relations(team_members, ({ one, many }) =>
     relationName: '_locales',
   }),
 }))
+export const relations_partners_contacts = relations(partners_contacts, ({ one }) => ({
+  _parentID: one(partners, {
+    fields: [partners_contacts._parentID],
+    references: [partners.id],
+    relationName: 'contacts',
+  }),
+}))
 export const relations_partners_locales = relations(partners_locales, ({ one }) => ({
   _parentID: one(partners, {
     fields: [partners_locales._parentID],
@@ -3354,6 +3468,14 @@ export const relations_partners = relations(partners, ({ one, many }) => ({
     fields: [partners.logo],
     references: [media.id],
     relationName: 'logo',
+  }),
+  contacts: many(partners_contacts, {
+    relationName: 'contacts',
+  }),
+  pif: one(documents, {
+    fields: [partners.pif],
+    references: [documents.id],
+    relationName: 'pif',
   }),
   _locales: many(partners_locales, {
     relationName: '_locales',
@@ -3703,6 +3825,14 @@ export const relations_partner_applications = relations(partner_applications, ({
     relationName: 'projectInterests',
   }),
 }))
+export const relations_partner_email_templates = relations(partner_email_templates, () => ({}))
+export const relations_partner_emails = relations(partner_emails, ({ one }) => ({
+  partner: one(partners, {
+    fields: [partner_emails.partner],
+    references: [partners.id],
+    relationName: 'partner',
+  }),
+}))
 export const relations_contact_messages = relations(contact_messages, () => ({}))
 export const relations_payload_kv = relations(payload_kv, () => ({}))
 export const relations_payload_locked_documents_rels = relations(
@@ -3787,6 +3917,16 @@ export const relations_payload_locked_documents_rels = relations(
       fields: [payload_locked_documents_rels['partner-applicationsID']],
       references: [partner_applications.id],
       relationName: 'partner-applications',
+    }),
+    'partner-email-templatesID': one(partner_email_templates, {
+      fields: [payload_locked_documents_rels['partner-email-templatesID']],
+      references: [partner_email_templates.id],
+      relationName: 'partner-email-templates',
+    }),
+    'partner-emailsID': one(partner_emails, {
+      fields: [payload_locked_documents_rels['partner-emailsID']],
+      references: [partner_emails.id],
+      relationName: 'partner-emails',
     }),
     'contact-messagesID': one(contact_messages, {
       fields: [payload_locked_documents_rels['contact-messagesID']],
@@ -4196,6 +4336,7 @@ type DatabaseSchema = {
   enum_partner_applications_project_interests: typeof enum_partner_applications_project_interests
   enum_partner_applications_org_type: typeof enum_partner_applications_org_type
   enum_partner_applications_status: typeof enum_partner_applications_status
+  enum_partner_emails_status: typeof enum_partner_emails_status
   enum_contact_messages_status: typeof enum_contact_messages_status
   enum_site_settings_theme_impact_themes_theme: typeof enum_site_settings_theme_impact_themes_theme
   users_sessions: typeof users_sessions
@@ -4238,6 +4379,7 @@ type DatabaseSchema = {
   registrations: typeof registrations
   team_members: typeof team_members
   team_members_locales: typeof team_members_locales
+  partners_contacts: typeof partners_contacts
   partners: typeof partners
   partners_locales: typeof partners_locales
   pages: typeof pages
@@ -4272,6 +4414,8 @@ type DatabaseSchema = {
   newsletters: typeof newsletters
   partner_applications_project_interests: typeof partner_applications_project_interests
   partner_applications: typeof partner_applications
+  partner_email_templates: typeof partner_email_templates
+  partner_emails: typeof partner_emails
   contact_messages: typeof contact_messages
   payload_kv: typeof payload_kv
   payload_locked_documents: typeof payload_locked_documents
@@ -4349,6 +4493,7 @@ type DatabaseSchema = {
   relations_registrations: typeof relations_registrations
   relations_team_members_locales: typeof relations_team_members_locales
   relations_team_members: typeof relations_team_members
+  relations_partners_contacts: typeof relations_partners_contacts
   relations_partners_locales: typeof relations_partners_locales
   relations_partners: typeof relations_partners
   relations_pages_locales: typeof relations_pages_locales
@@ -4383,6 +4528,8 @@ type DatabaseSchema = {
   relations_newsletters: typeof relations_newsletters
   relations_partner_applications_project_interests: typeof relations_partner_applications_project_interests
   relations_partner_applications: typeof relations_partner_applications
+  relations_partner_email_templates: typeof relations_partner_email_templates
+  relations_partner_emails: typeof relations_partner_emails
   relations_contact_messages: typeof relations_contact_messages
   relations_payload_kv: typeof relations_payload_kv
   relations_payload_locked_documents_rels: typeof relations_payload_locked_documents_rels

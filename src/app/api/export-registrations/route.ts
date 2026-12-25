@@ -1,22 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createLocalReq } from 'payload'
-import type { PayloadRequest, Where } from 'payload'
+import type { PayloadRequest } from 'payload'
 import { requireUser } from '@/lib/requireUser'
 import JSZip from 'jszip'
+import { Readable } from 'stream'
 
-// ── CSV helper ────────────────────────────────────────────────────────────────
-
-function toCSV(rows: Record<string, unknown>[]): string {
-  if (!rows.length) return ''
-  const headers = Object.keys(rows[0]!)
-  const escape  = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  return [
-    headers.join(','),
-    ...rows.map((r) => headers.map((h) => escape(r[h])).join(',')),
-  ].join('\n')
-}
-
-// ── Private files ─────────────────────────────────────────────────────────────
+export const maxDuration = 60
 
 /**
  * Reads a file from the private `documents` collection through its storage
@@ -35,92 +24,51 @@ async function readDocument(req: PayloadRequest, doc: { id: string | number; fil
   throw new Error('No storage handler returned the file')
 }
 
-// ── Route ────────────────────────────────────────────────────────────────────
-
+/** A ZIP with the CVs of the applicants in ?ids=1,2,3 */
 export async function GET(req: NextRequest) {
   const { payload, user, denied } = await requireUser(req)
   if (denied) return denied
 
-  const sp         = req.nextUrl.searchParams
-  const openCallId = sp.get('openCallId') ?? undefined
-  const status     = sp.get('status')     ?? undefined
-  const format     = sp.get('format')     ?? 'csv'
-  const idsParam   = sp.get('ids')        ?? undefined
-
-  // Build where clause
-  const conditions: Where[] = []
-  if (idsParam) {
-    const ids = idsParam.split(',').map((s) => s.trim()).filter(Boolean)
-    if (ids.length) conditions.push({ id: { in: ids } })
-  }
-  if (openCallId) conditions.push({ openCall: { equals: openCallId } })
-  if (status)     conditions.push({ status:   { equals: status } })
-  const where: Where | undefined = conditions.length === 0 ? undefined
-    : conditions.length === 1 ? conditions[0]
-    : { and: conditions }
+  const ids = (req.nextUrl.searchParams.get('ids') ?? '').split(',').map(Number).filter(Boolean)
+  if (!ids.length) return NextResponse.json({ error: 'ids is required' }, { status: 400 })
 
   const { docs } = await payload.find({
     collection: 'registrations',
-    where,
-    limit: 1000,
+    where: { id: { in: ids } },
+    limit: 0,
     depth: 1,
   })
 
-  // ── CSV export ──────────────────────────────────────────────────────────
+  const zip     = new JSZip()
+  const missing: string[] = []
+  const fileReq = await createLocalReq({ user }, payload)
+  const withCv  = (docs as any[]).filter((r) => r.cv && typeof r.cv === 'object')
 
-  if (format === 'csv') {
-    const rows = docs.map((r: any) => ({
-      id:               r.id,
-      applicantName:    r.applicantName,
-      email:            r.email,
-      phone:            r.phone ?? '',
-      country:          r.country,
-      dateOfBirth:      r.dateOfBirth ? new Date(r.dateOfBirth).toLocaleDateString('en-GB') : '',
-      status:           r.status,
-      openCall:         typeof r.openCall === 'object' ? (r.openCall as any)?.title ?? r.openCall?.id : r.openCall,
-      motivationLetter: (r.motivationLetter ?? '').replace(/\n/g, ' '),
-      submittedAt:      new Date(r.createdAt).toLocaleDateString('en-GB'),
-      gdprConsent:      r.gdprConsent ? 'yes' : 'no',
+  // A few at a time: each CV takes several round trips to the file storage
+  for (let i = 0; i < withCv.length; i += 5) {
+    await Promise.all(withCv.slice(i, i + 5).map(async (reg) => {
+      try {
+        const buf  = await readDocument(fileReq, reg.cv)
+        const ext  = reg.cv.filename.split('.').pop()
+        const name = `${reg.applicantName.replace(/[\s/\\]+/g, '_')}_${reg.id}.${ext}`
+        zip.file(name, buf)
+      } catch (err) {
+        // One unreadable file must not lose the rest of the export
+        console.error('[export-registrations] CV left out of ZIP, registration', reg.id, err)
+        missing.push(`${reg.applicantName} (${reg.email})`)
+      }
     }))
-
-    return new NextResponse(toCSV(rows), {
-      headers: {
-        'Content-Type': 'text/csv',
-        'Content-Disposition': `attachment; filename="registrations-${Date.now()}.csv"`,
-      },
-    })
+  }
+  if (missing.length) {
+    zip.file('MISSING.txt', `These CVs could not be read from the file storage:\n\n${missing.join('\n')}\n`)
   }
 
-  // ── ZIP of CVs ──────────────────────────────────────────────────────────
-
-  if (format === 'zip') {
-    const zip     = new JSZip()
-    const fileReq = await createLocalReq({ user }, payload)
-    const withCv  = (docs as any[]).filter((r) => r.cv && typeof r.cv === 'object')
-
-    // A few at a time: each CV takes several round trips to the file storage
-    for (let i = 0; i < withCv.length; i += 5) {
-      await Promise.all(withCv.slice(i, i + 5).map(async (reg) => {
-        try {
-          const buf  = await readDocument(fileReq, reg.cv)
-          const ext  = reg.cv.filename.split('.').pop()
-          const name = `${reg.applicantName.replace(/[\s/\\]+/g, '_')}_${reg.id}.${ext}`
-          zip.file(name, buf)
-        } catch (err) {
-          // One unreadable file must not lose the rest of the export
-          console.error('[export-registrations] CV left out of ZIP, registration', reg.id, err)
-        }
-      }))
-    }
-
-    const zipBuffer = await zip.generateAsync({ type: 'arraybuffer' })
-    return new NextResponse(zipBuffer, {
-      headers: {
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="cvs-${Date.now()}.zip"`,
-      },
-    })
-  }
-
-  return NextResponse.json({ error: `Unknown format: ${format}` }, { status: 400 })
+  // Streamed, because Vercel refuses ordinary responses over 4.5 MB
+  const stream = Readable.toWeb(new Readable().wrap(zip.generateNodeStream({ streamFiles: true })))
+  return new NextResponse(stream as ReadableStream, {
+    headers: {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="cvs-${new Date().toISOString().slice(0, 10)}.zip"`,
+    },
+  })
 }

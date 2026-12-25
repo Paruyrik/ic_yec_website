@@ -49,7 +49,11 @@ async function validateDocument(value: any, { req }: any) {
 
 export const Registrations: CollectionConfig = {
   slug: 'registrations',
+  labels: { singular: 'Applicant', plural: 'Applicants' },
   admin: {
+    components: {
+      views: { list: { Component: '@/components/admin/crm/ApplicantsList#ApplicantsList' } },
+    },
     useAsTitle: 'applicantName',
     defaultColumns: ['applicantName', 'email', 'openCall', 'status', 'createdAt'],
   },

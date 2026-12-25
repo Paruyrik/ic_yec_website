@@ -20,6 +20,7 @@ import * as migration_20260616_094911_map_config_legend_colors from './20260616_
 import * as migration_20260823_000000_contact_messages from './20260823_000000_contact_messages';
 import * as migration_20261021_000000_posts from './20261021_000000_posts';
 import * as migration_20261213_000000_reels from './20261213_000000_reels';
+import * as migration_20261225_000000_partner_emails from './20261225_000000_partner_emails';
 
 export const migrations = [
   {
@@ -131,5 +132,10 @@ export const migrations = [
     up: migration_20261213_000000_reels.up,
     down: migration_20261213_000000_reels.down,
     name: '20261213_000000_reels',
+  },
+  {
+    up: migration_20261225_000000_partner_emails.up,
+    down: migration_20261225_000000_partner_emails.down,
+    name: '20261225_000000_partner_emails',
   },
 ];

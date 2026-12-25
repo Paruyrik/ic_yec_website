@@ -18,6 +18,15 @@ export const Documents: CollectionConfig = {
     { name: 'alt', type: 'text' },
   ],
   upload: {
+    // The storage does not always say how large a file is. Payload then sends
+    // "Content-Length: 0" and the browser saves an empty file.
+    modifyResponseHeaders: ({ headers }) => {
+      if (headers.get('Content-Length') === '0') {
+        headers.delete('Content-Length')
+        headers.delete('Accept-Ranges')
+      }
+      return headers
+    },
     mimeTypes: [
       'application/pdf',
       'application/msword',

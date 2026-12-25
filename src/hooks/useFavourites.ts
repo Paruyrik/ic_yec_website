@@ -2,33 +2,30 @@
 
 import { useCallback, useEffect, useState } from 'react'
 
-function key(openCallId: string) {
-  return `ic-yec-favs-${openCallId}`
-}
+const KEY = 'ic-yec-favs-all'
 
-export function useFavourites(openCallId: string) {
+/** Applicants starred in this browser. */
+export function useFavourites() {
   const [favs, setFavs] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(key(openCallId))
-      if (raw) setFavs(new Set(JSON.parse(raw) as string[]))
+      const raw = localStorage.getItem(KEY)
+      if (raw) setFavs(new Set((JSON.parse(raw) as unknown[]).map(String)))
     } catch {}
-  }, [openCallId])
+  }, [])
 
-  const toggle = useCallback((registrationId: string) => {
+  const toggle = useCallback((id: number) => {
     setFavs((prev) => {
       const next = new Set(prev)
-      if (next.has(registrationId)) next.delete(registrationId)
-      else next.add(registrationId)
+      if (!next.delete(String(id))) next.add(String(id))
       try {
-        localStorage.setItem(key(openCallId), JSON.stringify([...next]))
+        localStorage.setItem(KEY, JSON.stringify([...next]))
       } catch {}
       return next
     })
-  }, [openCallId])
+  }, [])
 
-  const isFav = useCallback((registrationId: string) => favs.has(registrationId), [favs])
-
-  return { favs, toggle, isFav }
+  const isFav = useCallback((id: number) => favs.has(String(id)), [favs])
+  return { toggle, isFav }
 }
