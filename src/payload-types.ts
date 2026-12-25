@@ -121,11 +121,13 @@ export interface Config {
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'hy' | 'ru') | ('en' | 'hy' | 'ru')[];
   globals: {
     'email-settings': EmailSetting;
+    'email-signature': EmailSignature;
     'projects-settings': ProjectsSetting;
     'site-settings': SiteSetting;
   };
   globalsSelect: {
     'email-settings': EmailSettingsSelect<false> | EmailSettingsSelect<true>;
+    'email-signature': EmailSignatureSelect<false> | EmailSignatureSelect<true>;
     'projects-settings': ProjectsSettingsSelect<false> | ProjectsSettingsSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
   };
@@ -2144,6 +2146,24 @@ export interface EmailSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-signature".
+ */
+export interface EmailSignature {
+  id: number;
+  name?: string | null;
+  role?: string | null;
+  organisation?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+  instagram?: string | null;
+  facebook?: string | null;
+  linkedin?: string | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "projects-settings".
  */
 export interface ProjectsSetting {
@@ -2662,6 +2682,24 @@ export interface EmailSettingsSelect<T extends boolean = true> {
   emailOnReject?: T;
   emailOnWaitlist?: T;
   coordinatorEmail?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "email-signature_select".
+ */
+export interface EmailSignatureSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  organisation?: T;
+  phone?: T;
+  email?: T;
+  website?: T;
+  instagram?: T;
+  facebook?: T;
+  linkedin?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

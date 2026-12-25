@@ -25,6 +25,7 @@ import { PartnerEmailTemplates } from './collections/PartnerEmailTemplates'
 import { PartnerEmails } from './collections/PartnerEmails'
 import { ContactMessages } from './collections/ContactMessages'
 import { EmailSettings } from './globals/EmailSettings'
+import { EmailSignature } from './globals/EmailSignature'
 import { ProjectsSettings } from './globals/ProjectsSettings'
 import { SiteSettings } from './globals/SiteSettings'
 
@@ -92,7 +93,7 @@ export default buildConfig({
     },
   },
   collections: [Users, Media, Documents, Projects, OpenCalls, Registrations, TeamMembers, Partners, Pages, FormTemplates, Faqs, Stories, Posts, Newsletters, PartnerApplications, PartnerEmailTemplates, PartnerEmails, ContactMessages],
-  globals: [EmailSettings, ProjectsSettings, SiteSettings],
+  globals: [EmailSettings, EmailSignature, ProjectsSettings, SiteSettings],
   localization: {
     locales: [
       { label: 'English', code: 'en' },

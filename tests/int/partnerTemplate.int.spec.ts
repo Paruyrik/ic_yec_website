@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fillTemplate, findPlaceholders, hasUnfilled, letterHtml, parseContactList } from '@/lib/partnerTemplate'
+import { cleanSignature, DEFAULT_SIGNATURE, fillTemplate, findPlaceholders, hasUnfilled, letterHtml, parseContactList, signatureHtml, signatureText } from '@/lib/partnerTemplate'
 
 describe('partner email templates', () => {
   it('fills in known values and leaves empty ones visible', () => {
@@ -35,5 +35,24 @@ describe('pasted contact lists', () => {
 
   it('reports lines it cannot use', () => {
     expect(parseContactList('Lab, Anna, Rossi, not-an-address').badLines).toHaveLength(1)
+  })
+})
+
+describe('email signature', () => {
+  it('shows filled fields and leaves out empty ones', () => {
+    const s = cleanSignature({ ...DEFAULT_SIGNATURE, name: 'Anna Rossi', phone: ' +39 000 ', facebook: null })
+    const html = signatureHtml(s)
+    expect(html).toContain('Anna Rossi')
+    expect(html).toContain('+39 000<')
+    expect(html).toContain('Instagram')
+    expect(html).not.toContain('Facebook')
+    expect(signatureText(s)).toContain('+39 000')
+  })
+
+  it('escapes text and only makes web links', () => {
+    const html = signatureHtml({ ...DEFAULT_SIGNATURE, name: '<img src=x>', website: 'javascript:alert(1)', instagram: 'a.com/"onclick="x' })
+    expect(html).not.toContain('<img src=x>')
+    expect(html).not.toContain('href="javascript:')
+    expect(html).not.toContain('"onclick="')
   })
 })

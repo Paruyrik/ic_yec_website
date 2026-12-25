@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, signatureHtml } from '@/lib/partnerTemplate'
+import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, signatureHtml, type Signature } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
 import { api, loadPartnerData, type PartnerData } from './api'
+import { SignatureEditor } from './SignatureEditor'
 import { takePartnerEmailStart } from './handoff'
 import './partner-emails.css'
 
@@ -102,6 +103,8 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
   const [overrides, setOverrides] = useState<Record<string, Text>>({})
   const [attachment, setAttachment] = useState<Attachment | null>(null)
   const [fileError, setFileError] = useState('')
+  // Unsaved signature changes; null while the saved one is shown
+  const [signatureDraft, setSignatureDraft] = useState<Signature | null>(null)
   const [previewIndex, setPreviewIndex] = useState(0)
   const [editing, setEditing] = useState(false)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
@@ -178,6 +181,9 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
     const last = data?.lastEmail.get(r.email)
     return last && Date.now() - new Date(last.sentAt).getTime() < RECENT_MS
   })
+
+  const signature = signatureDraft ?? data?.signature
+  const unsavedSignature = signatureDraft !== null && JSON.stringify(signatureDraft) !== JSON.stringify(data?.signature)
 
   const index = Math.min(previewIndex, Math.max(0, chosen.length - 1))
   const current = chosen[index]
@@ -308,7 +314,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
       </div>
     )
   }
-  if (!data) return <div className="pe"><h1>Email partners</h1><p>Loading…</p></div>
+  if (!data || !signature) return <div className="pe"><h1>Email partners</h1><p>Loading…</p></div>
 
   return (
     <div className="pe">
@@ -433,6 +439,17 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
         </section>
       </div>
 
+      <SignatureEditor
+        saved={data.signature}
+        draft={signature}
+        disabled={sending}
+        onChange={(next) => setSignatureDraft(next === data.signature ? null : next)}
+        onSaved={(next) => {
+          setData((d) => d && { ...d, signature: next })
+          setSignatureDraft(null)
+        }}
+      />
+
       <section className="pe-panel" aria-labelledby="pe-check">
         <h2 id="pe-check">Check and send</h2>
         {!current || !preview ? (
@@ -460,7 +477,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
               <div className="pe-letter">
                 <p className="pe-letter__subject">{preview.subject || 'No subject yet'}</p>
                 <div className="pe-letter__body">{preview.body || 'No message yet'}</div>
-                <div className="pe-letter__signature" dangerouslySetInnerHTML={{ __html: signatureHtml('/email/ic-yec-logo.gif') }} />
+                <div className="pe-letter__signature" dangerouslySetInnerHTML={{ __html: signatureHtml(signature, '/email/ic-yec-logo.gif') }} />
                 {attachment && <p className="pe-muted">Attached: {attachment.name}</p>}
               </div>
             )}
@@ -488,18 +505,19 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
                 {people(blocked.length)} cannot be emailed yet, because something is empty or still shows as {'{{…}}'}: {blocked.slice(0, 5).map((r) => `${r.values.firstName} (${r.values.organisation})`).join(', ')}{blocked.length > 5 && ` and ${blocked.length - 5} more`}.
               </p>
             )}
+            {unsavedSignature && <p className="pe-warn">Save or undo your signature changes before sending.</p>}
             {waiting.length > left && (
               <p className="pe-warn">You can send {left} more partner emails in the next 24 hours. Gmail limits how many go out per day.</p>
             )}
 
             <div className="pe-actions pe-send">
-              <button type="button" className="pe-btn" disabled={sending || test.busy || !preview.subject || !preview.body} onClick={sendTest}>
+              <button type="button" className="pe-btn" disabled={sending || test.busy || unsavedSignature || !preview.subject || !preview.body} onClick={sendTest}>
                 {test.busy ? 'Sending the test…' : 'Send this one to me as a test'}
               </button>
               {sending ? (
                 <button type="button" className="pe-btn" onClick={() => { stopRef.current = true }}>Stop</button>
               ) : waiting.length > 0 ? (
-                <button type="button" className="pe-btn pe-btn--primary" disabled={blocked.length > 0 || waiting.length > left} onClick={() => dialogRef.current?.showModal()}>
+                <button type="button" className="pe-btn pe-btn--primary" disabled={unsavedSignature || blocked.length > 0 || waiting.length > left} onClick={() => dialogRef.current?.showModal()}>
                   {failed.length > 0 && failed.length === waiting.length ? `Try again for ${people(waiting.length)}` : `Send to ${people(waiting.length)}`}
                 </button>
               ) : null}

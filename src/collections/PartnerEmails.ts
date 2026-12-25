@@ -1,6 +1,6 @@
 import type { CollectionConfig, PayloadRequest } from 'payload'
 import { sendEmail } from '@/lib/email'
-import { hasUnfilled, letterHtml, SIGNATURE_TEXT, signatureHtml } from '@/lib/partnerTemplate'
+import { hasUnfilled, cleanSignature, letterHtml, signatureHtml, signatureText } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
 
 const isAdmin = ({ req: { user } }: { req: { user: unknown } }) => Boolean(user)
@@ -30,13 +30,14 @@ function readMessage(data: Record<string, unknown>): Message | string {
   return { subject, body, attachments: [{ filename: file.name, content }] }
 }
 
-async function deliver(to: string, { subject, body, attachments }: Message) {
+async function deliver({ payload }: PayloadRequest, to: string, { subject, body, attachments }: Message) {
+  const signature = cleanSignature(await payload.findGlobal({ slug: 'email-signature', depth: 0 }))
   await sendEmail({
     from: process.env.EMAIL_FROM ?? 'IC-YEC <noreply@ic-yec.org>',
     to,
     subject,
-    html: letterHtml(body) + signatureHtml(),
-    text: `${body.trim()}\n\n-- \n${SIGNATURE_TEXT}`,
+    html: letterHtml(body) + signatureHtml(signature),
+    text: `${body.trim()}\n\n-- \n${signatureText(signature)}`,
     attachments,
   })
 }
@@ -54,7 +55,7 @@ async function sendTest(req: PayloadRequest): Promise<Response> {
   const message = readMessage(await readJson(req))
   if (typeof message === 'string') return fail(message, 400)
   try {
-    await deliver(req.user.email, { ...message, subject: `[Test] ${message.subject}` })
+    await deliver(req, req.user.email, { ...message, subject: `[Test] ${message.subject}` })
     return Response.json({ ok: true, to: req.user.email })
   } catch (err) {
     return fail(errorText(err), 502)
@@ -143,7 +144,7 @@ async function sendOne(req: PayloadRequest): Promise<Response> {
   }
 
   try {
-    await deliver(email, message)
+    await deliver(req, email, message)
   } catch (err) {
     const error = errorText(err)
     await payload.update({ collection: 'partner-emails', id: logId, data: { status: 'failed', error } })

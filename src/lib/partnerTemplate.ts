@@ -40,26 +40,74 @@ export function letterHtml(body: string): string {
 }
 
 const SITE = 'https://ic-yec.com'
-const link = (href: string, text: string) => `<a href="${href}" style="color:#7670c8;text-decoration:none">${text}</a>`
 
-/**
- * Closes every partner email. The sender's name is already in the letter.
- * Tables and inline styles only, because Outlook ignores most other layout.
- * docs/email-signature.html has the same design for Gmail.
- * Raise ?v= when the logo file changes: Gmail keeps its own copy of each address.
- */
-export function signatureHtml(logo = `${SITE}/email/ic-yec-logo.gif?v=3`): string {
-  return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px"><tr>
-<td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}"><img src="${logo}" width="96" height="96" alt="IC-YEC" border="0" style="display:block;width:96px;height:96px"></a></td>
-<td valign="middle" style="padding:0">
-<div style="font-weight:bold">International Center for Youth Empowerment Cooperation</div>
-<table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" style="border-collapse:collapse;margin:7px 0"><tr><td height="4" bgcolor="#ff9c94" style="height:4px;line-height:4px;font-size:1px;background:#ff9c94">&nbsp;</td></tr></table>
-<div>${link(SITE, 'ic-yec.com')} &nbsp; ${link('mailto:projects.icyec@gmail.com', 'projects.icyec@gmail.com')}</div>
-<div>${link('https://www.instagram.com/ic.yec/', 'Instagram')} &nbsp; ${link('https://www.facebook.com/p/IC-YEC-100079584873064/', 'Facebook')} &nbsp; ${link('https://www.linkedin.com/company/ic-yec/', 'LinkedIn')}</div>
-</td></tr></table>`
+export type Signature = Record<
+  'name' | 'role' | 'organisation' | 'phone' | 'email' | 'website' | 'instagram' | 'facebook' | 'linkedin',
+  string
+>
+
+export const DEFAULT_SIGNATURE: Signature = {
+  name: '',
+  role: '',
+  organisation: 'International Center for Youth Empowerment Cooperation',
+  phone: '',
+  email: 'projects.icyec@gmail.com',
+  website: SITE,
+  instagram: 'https://www.instagram.com/ic.yec/',
+  facebook: 'https://www.facebook.com/p/IC-YEC-100079584873064/',
+  linkedin: 'https://www.linkedin.com/company/ic-yec/',
 }
 
-export const SIGNATURE_TEXT = `International Center for Youth Empowerment Cooperation\n${SITE}`
+/** Turns the saved record into plain strings. An empty field stays empty, so it can be hidden. */
+export function cleanSignature(saved: { [K in keyof Signature]?: string | null }): Signature {
+  const keys = Object.keys(DEFAULT_SIGNATURE) as (keyof Signature)[]
+  return Object.fromEntries(keys.map((k) => [k, saved[k]?.trim() ?? ''])) as Signature
+}
+
+const webAddress = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`)
+const shortAddress = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+const link = (href: string, text: string) =>
+  `<a href="${escapeHtml(href)}" style="color:#7670c8;text-decoration:none">${escapeHtml(text)}</a>`
+
+/**
+ * Closes every partner email. Tables and inline styles only, because Outlook
+ * ignores most other layout. docs/email-signature.html has the same design for Gmail.
+ * Raise ?v= when the logo file changes: Gmail keeps its own copy of each address.
+ */
+export function signatureHtml(s: Signature, logo = `${SITE}/email/ic-yec-logo.gif?v=3`): string {
+  const row = (parts: (string | false)[]) => {
+    const shown = parts.filter(Boolean)
+    return shown.length ? `<div>${shown.join(' &nbsp; ')}</div>` : ''
+  }
+  const above = [
+    s.name && `<div style="font-size:16px;line-height:22px;font-weight:bold">${escapeHtml(s.name)}</div>`,
+    s.role && `<div>${escapeHtml(s.role)}</div>`,
+  ].filter(Boolean).join('')
+  const organisation = s.organisation
+    ? `<div${above ? '' : ' style="font-weight:bold"'}>${escapeHtml(s.organisation)}</div>`
+    : ''
+  const line = `<table cellpadding="0" cellspacing="0" border="0" role="presentation" width="100%" style="border-collapse:collapse;margin:7px 0"><tr><td height="4" bgcolor="#ff9c94" style="height:4px;line-height:4px;font-size:1px;background:#ff9c94">&nbsp;</td></tr></table>`
+  const contact = row([
+    s.website && link(webAddress(s.website), shortAddress(s.website)),
+    s.email && link(`mailto:${s.email}`, s.email),
+    s.phone && `<span style="white-space:nowrap">${escapeHtml(s.phone)}</span>`,
+  ])
+  const social = row([
+    s.instagram && link(webAddress(s.instagram), 'Instagram'),
+    s.facebook && link(webAddress(s.facebook), 'Facebook'),
+    s.linkedin && link(webAddress(s.linkedin), 'LinkedIn'),
+  ])
+  // With a name, the line goes under the person. Without one, under the organisation.
+  const text = above ? above + line + organisation : organisation + line
+  return `<table cellpadding="0" cellspacing="0" border="0" role="presentation" style="border-collapse:collapse;margin-top:24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px"><tr>
+<td valign="middle" style="padding:0 18px 0 0"><a href="${SITE}"><img src="${logo}" width="96" height="96" alt="IC-YEC" border="0" style="display:block;width:96px;height:96px"></a></td>
+<td valign="middle" style="padding:0">${text}${contact}${social}</td></tr></table>`
+}
+
+/** The same signature for the plain-text part of the email. */
+export function signatureText(s: Signature): string {
+  return [s.name, s.role, s.organisation, s.phone, s.email, s.website].filter(Boolean).join('\n')
+}
 
 export type ContactRow = {
   organisation: string
