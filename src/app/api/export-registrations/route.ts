@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getPayload } from 'payload'
 import type { Where } from 'payload'
-import config from '@/payload.config'
+import { requireUser } from '@/lib/requireUser'
 import JSZip from 'jszip'
 
 // ── CSV helper ────────────────────────────────────────────────────────────────
@@ -19,13 +18,14 @@ function toCSV(rows: Record<string, unknown>[]): string {
 // ── Route ────────────────────────────────────────────────────────────────────
 
 export async function GET(req: NextRequest) {
+  const { payload, denied } = await requireUser(req)
+  if (denied) return denied
+
   const sp         = req.nextUrl.searchParams
   const openCallId = sp.get('openCallId') ?? undefined
   const status     = sp.get('status')     ?? undefined
   const format     = sp.get('format')     ?? 'csv'
   const idsParam   = sp.get('ids')        ?? undefined
-
-  const payload = await getPayload({ config: await config })
 
   // Build where clause
   const conditions: Where[] = []
