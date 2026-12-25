@@ -41,6 +41,8 @@
 .pe-letter__subject { font-weight: 600; padding-bottom: 12px; border-bottom: 1px solid var(--theme-elevation-100); }
 .pe-letter__body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-bottom: 12px; }
 
+.pe-letter__signature { margin-bottom: 12px; overflow-x: auto; }
+
 .pe-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
 .pe-send { padding-top: 16px; border-top: 1px solid var(--theme-elevation-100); }
 .pe-btn {

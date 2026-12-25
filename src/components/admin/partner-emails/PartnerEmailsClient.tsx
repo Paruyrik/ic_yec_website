@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS } from '@/lib/partnerTemplate'
+import { fillTemplate, findPlaceholders, hasUnfilled, PARTNER_PLACEHOLDERS, signatureHtml } from '@/lib/partnerTemplate'
 import { DAILY_LIMIT, MAX_ATTACHMENT_BYTES } from '@/lib/partnerEmailLimits'
 import { api, loadPartnerData, type PartnerData } from './api'
 import { takePartnerEmailStart } from './handoff'
@@ -460,6 +460,7 @@ export function PartnerEmailsClient({ userEmail }: { userEmail: string }) {
               <div className="pe-letter">
                 <p className="pe-letter__subject">{preview.subject || 'No subject yet'}</p>
                 <div className="pe-letter__body">{preview.body || 'No message yet'}</div>
+                <div className="pe-letter__signature" dangerouslySetInnerHTML={{ __html: signatureHtml('/email/ic-yec-logo.gif') }} />
                 {attachment && <p className="pe-muted">Attached: {attachment.name}</p>}
               </div>
             )}
